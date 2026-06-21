@@ -1,0 +1,20 @@
+{
+  "overrides": {
+    "test": "test"
+  },
+  "patches": [
+    {
+      "id": "d3075a0477d6",
+      "timestamp": 1781936079.4047136,
+      "summary": "test patch",
+      "target": "test",
+      "change": "test",
+      "config_snapshot": {
+        "test": "test"
+      },
+      "backup": "C:\\Users\\ayush\\FRIDAY_ULTIMATE\\memory\\tests\\..\\..\\memory\\self_improve\\..\\data\\rsi_backups\\pre_d3075a0477d6.json",
+      "rolled_back": false
+    }
+  ],
+  "version": 2
+}

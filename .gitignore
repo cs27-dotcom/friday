@@ -1,55 +1,61 @@
-# Secrets and Credentials
+# Secrets
+system_internal/.env
 .env
-google_credentials.json
-# Ignore most JSON but allow package and config examples
-*.json
-!package.json
-!*.example.json
-!config.json
-!dashboard/package.json
-!dashboard/package-lock.json
+*.key
+*.pem
+*.cert
 
-# Environments
+# Python
 venv/
-venv_312/
-ENV/
-.env/
 Lib/
 Scripts/
-
-# Python Cache and Compiled Files
 __pycache__/
-*.py[cod]
-*$py.class
-.pytest_cache/
-.ruff_cache/
-.vscode/
-
-# Build and Distribution
-build/
+*.pyc
+*.pyo
+*.egg-info/
 dist/
-*.spec
+build/
+.pytest_cache/
 
-# Logs and Data
-logs/
+# Data (auto-generated)
+data/*.db
+data/*.json
+data/*.jsonl
+data/episodic_db/
+data/archive/
+data/piwapp_auth/
+data/vector_cache/
+data/web_sessions/
+data/web_traces/
+data/tool_cache/
+data/identity/
+data/lifestyle/
+data/projects/
+data/user_exports/
+
+# Cache
+*.cache.db
+.friday_cache.db
+.friday_status.md
+__pycache__/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+.DS_Store
 *.log
-memory_db/
-data/memory_db/
-data/output/
-output/
-data/chroma_data/
 
-# Backup and Temporary Files
-*.bak
-*.path_bak
-*.import_bak
-_*.py
-ARCHIVE_main_original.py
-dekho_code.py
+# Reports
+reports/
+*.html
+tool_test_final_report.json
+test_coding_agent.log
 
-# Project Specific
-*.csv
-*.sqlite3
-node_modules/
-dashboard/dist/
-dashboard/node_modules/
+# Temp
+temp/
+tmp/
