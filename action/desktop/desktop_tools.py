@@ -3,7 +3,6 @@ FRIDAY Desktop Tools — UIA-based semantic desktop control tools.
 All tools use UIA element tree, not coordinates or pyautogui.
 """
 import logging
-import time
 from langchain_core.tools import tool
 
 logger = logging.getLogger("FRIDAY.DesktopTools")

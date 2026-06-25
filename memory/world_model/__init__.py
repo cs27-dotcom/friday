@@ -23,7 +23,6 @@ import threading
 import time
 from typing import Optional, Any
 
-from .state_encoder import state_encoder
 from .simulator import simulate, simulate_batch, SimulationResult
 from .mpc_planner import mpc_planner
 from .self_regulation import decide as regulate

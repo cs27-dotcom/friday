@@ -4,8 +4,6 @@ Proposes candidate actions → simulates each → scores → picks best → exec
 Receding horizon: plan H steps, execute 1, re-plan.
 """
 import logging
-import asyncio
-import json
 from typing import Optional, List, Tuple, Dict, Any, Callable
 
 from .state_encoder import state_encoder

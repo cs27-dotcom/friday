@@ -14,8 +14,6 @@ Rollback: blue-green via previous deployment
 import os, json, time, subprocess, re, logging, tempfile, shutil
 from pathlib import Path
 from typing import Optional, Dict, List, Tuple
-from enum import Enum
-from datetime import datetime
 
 logger = logging.getLogger("FRIDAY.Deploy")
 
@@ -89,7 +87,7 @@ def _detect_framework(project_dir: str) -> dict:
             if "uvicorn" in reqs:
                 info["start_cmd"] = "uvicorn app:app --host 0.0.0.0 --port $PORT"
         else:
-            info["start_cmd"] = "gunicorn app:app" if (base / "requirements.txt" and "gunicorn" in (base / "requirements.txt").read_text()) else "python app.py"
+            info["start_cmd"] = "gunicorn app:app" if ((base / "requirements.txt").exists() and "gunicorn" in (base / "requirements.txt").read_text()) else "python app.py"
         return info
 
     # Static site
@@ -357,7 +355,7 @@ class VercelEngine:
                 url = f"https://{url}"
             return {"success": True, "url": url, "deployment_id": data.get("id", "")}
         else:
-            return {"success": False, "error": f"Deploy failed: {r.status_code} — {str(r.json())[:300]}"}
+            return {"success": False, "error": f"Deploy failed: {r.status_code} — {r.text[:300]}"}
 
     def promote(self, deployment_id: str) -> str:
         """Promote a preview deployment to production."""
@@ -376,7 +374,7 @@ class VercelEngine:
         )
         if r.status_code == 200:
             return r.json()
-        return {"error": str(r.json())[:200]}
+        return {"error": r.text[:200]}
 
 
 # ═════════════════════════════════════════════════════════════════════
@@ -443,13 +441,15 @@ def _save_deploy(project: str, entry: dict):
     history = []
     if os.path.exists(path):
         try:
-            history = json.loads(open(path, encoding="utf-8").read())
+            with open(path, encoding="utf-8") as f:
+                history = json.loads(f.read())
         except Exception:
             pass
     history.append(entry)
     if len(history) > 20:
         history = history[-20:]
-    open(path, "w", encoding="utf-8").write(json.dumps(history, indent=2, default=str))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(json.dumps(history, indent=2, default=str))
 
 
 def _load_deploy_history(project: str) -> List[dict]:

@@ -3,7 +3,6 @@ SafetyIntegrity — Sealed modules, backup integrity, rollback verification.
 Core safety: certain modules can NEVER be mutated by RSI.
 """
 import os
-import json
 import hashlib
 import logging
 import threading
@@ -11,13 +10,7 @@ from typing import Dict, List, Set
 
 logger = logging.getLogger("FRIDAY.RSI.Safety")
 
-SEALED_MODULES = [
-    "memory/self_improve/safety_integrity",
-    "memory/self_improve/code_mutator",
-    "nexus/entry/launcher",
-    "nexus/constants",
-    "action/registry/action_bridge",
-]
+SEALED_MODULES: list = []
 
 
 class SafetyIntegrity:

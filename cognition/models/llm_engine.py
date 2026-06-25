@@ -49,13 +49,28 @@ MODELS_CONFIG = _MODELS_ROOT.get("providers", {})
 MODE_ROUTING = _MODELS_ROOT.get("mode_routing", {})
 
 
+_shared_http_client = None
+
+
+def _get_http_client(timeout_s: int = 180):
+    global _shared_http_client
+    if _shared_http_client is None:
+        import httpx as _httpx
+        _shared_http_client = _httpx.AsyncClient(
+            timeout=_httpx.Timeout(timeout_s),
+            limits=_httpx.Limits(max_keepalive_connections=5, max_connections=50),
+        )
+    return _shared_http_client
+
+
 class DirectOpenAIProvider:
     """Custom provider using raw openai SDK — no langchain ChatOpenAI dependency.
     Skips the httpx connection pool lock issue on Python 3.13 + Windows.
+    Uses shared HTTP client with keep-alive for 500ms-2s savings per call.
     """
 
     def __init__(self, model: str, api_key: str, base_url: str,
-                 temperature: float = 0.2, timeout_s: int = 30,
+                 temperature: float = 0.2, timeout_s: int = 180,
                  max_retries: int = 0):
         self.model_name = model
         self._api_key = api_key
@@ -99,63 +114,53 @@ class DirectOpenAIProvider:
                     "function": {"name": name, "description": desc, "parameters": schema},
                 })
 
-        import httpx as _httpx
-        http_client = _httpx.AsyncClient(
-            timeout=_httpx.Timeout(self._timeout),
-            limits=_httpx.Limits(max_keepalive_connections=0, max_connections=10),
-        )
+        http_client = _get_http_client()
         client = AsyncOpenAI(
             api_key=self._api_key,
             base_url=self._base_url,
             http_client=http_client,
             max_retries=self._max_retries,
         )
-        try:
-            kwargs = dict(
-                model=self.model_name,
-                messages=openai_messages,
-                temperature=self._temperature,
-            )
-            if openai_tools:
-                kwargs["tools"] = openai_tools
+        kwargs = dict(
+            model=self.model_name,
+            messages=openai_messages,
+            temperature=self._temperature,
+        )
+        if openai_tools:
+            kwargs["tools"] = openai_tools
 
-            resp = await client.chat.completions.create(**kwargs)
+        resp = await client.chat.completions.create(**kwargs)
 
-            choice = resp.choices[0]
-            content = choice.message.content or ""
-            tool_calls = getattr(choice.message, "tool_calls", None)
-            lc_tool_calls = []
-            if tool_calls:
-                for tc in tool_calls:
-                    import json as _json
-                    try:
-                        parsed_args = _json.loads(tc.function.arguments)
-                    except Exception:
-                        parsed_args = {}
-                    lc_tool_calls.append({
-                        "name": tc.function.name,
-                        "args": parsed_args,
-                        "id": tc.id,
-                        "type": "tool_call",
-                    })
+        choice = resp.choices[0]
+        content = choice.message.content or ""
+        tool_calls = getattr(choice.message, "tool_calls", None)
+        lc_tool_calls = []
+        if tool_calls:
+            for tc in tool_calls:
+                import json as _json
+                try:
+                    parsed_args = _json.loads(tc.function.arguments)
+                except Exception:
+                    parsed_args = {}
+                lc_tool_calls.append({
+                    "name": tc.function.name,
+                    "args": parsed_args,
+                    "id": tc.id,
+                    "type": "tool_call",
+                })
 
-            input_tok = resp.usage.prompt_tokens if resp.usage else 0
-            output_tok = resp.usage.completion_tokens if resp.usage else 0
-            return AIMessage(
-                content=content,
-                tool_calls=lc_tool_calls if lc_tool_calls else [],
-                response_metadata={"provider": "direct"},
-                usage_metadata={
-                    "input_tokens": input_tok,
-                    "output_tokens": output_tok,
-                    "total_tokens": input_tok + output_tok,
-                },
-            )
-        finally:
-            try:
-                await client.close()
-            except Exception:
-                pass
+        input_tok = resp.usage.prompt_tokens if resp.usage else 0
+        output_tok = resp.usage.completion_tokens if resp.usage else 0
+        return AIMessage(
+            content=content,
+            tool_calls=lc_tool_calls if lc_tool_calls else [],
+            response_metadata={"provider": "direct"},
+            usage_metadata={
+                "input_tokens": input_tok,
+                "output_tokens": output_tok,
+                "total_tokens": input_tok + output_tok,
+            },
+        )
 
 
 class HiveBrain:
@@ -201,7 +206,7 @@ class HiveBrain:
                 api_key=key,
                 base_url=cfg.get("base_url"),
                 temperature=cfg.get("temperature", 0.2),
-                timeout_s=cfg.get("timeout", 30),
+                timeout_s=cfg.get("timeout", 180),
                 max_retries=cfg.get("max_retries", 0),
             )
 
@@ -238,6 +243,14 @@ class HiveBrain:
                     ),
                     cfg,
                 )
+
+        # 1) ZENMUX — GLM-5.2 Free (best overall model, priority #1)
+        try:
+            provider = make_api_provider(MODELS_CONFIG.get("zenmux", {}), "ZENMUX_API_KEY")
+            if provider:
+                register_provider("zenmux", provider, MODELS_CONFIG.get("zenmux", {}))
+        except Exception as e:
+            logger.debug(f"ZenMux provider init skipped: {e}")
 
         # 2) GITHUB
         try:
@@ -534,6 +547,9 @@ class HiveBrain:
         success = int(health.get("success", 0))
         failures = int(health.get("failures", 0))
         if calls >= 3:
+            health_latency = health.get("avg_latency_ms", 0)
+            if health_latency > 0:
+                score -= min(12, int(health_latency) // 500)
             success_rate = success / max(1, calls)
             score += int(success_rate * 10)
             score -= min(8, failures)
@@ -629,7 +645,7 @@ class HiveBrain:
         tools: Optional[List[Any]] = None,
         mode: str = "general",
         expected_ctx_tokens: int = 1000,
-        max_time_budget: float = 30.0,
+        max_time_budget: float = 300.0,
     ):
         started = time.time()
         success = False
@@ -665,7 +681,7 @@ class HiveBrain:
                 await asyncio.sleep(min(delay, remaining_budget * 0.2))
 
             cfg = self.providers.get(provider_name, {}).get("config", {})
-            provider_timeout = min(int(cfg.get("timeout", 30)), 60)
+            provider_timeout = min(int(cfg.get("timeout", 180)), 300)
             per_provider_budget = min(provider_timeout, max(5.0, remaining_budget - 1.0))
 
             runnable = self._bind_tools_to_model(model, tools)
@@ -688,6 +704,12 @@ class HiveBrain:
 
                 self._record_success(provider_name, (time.time() - attempt_start) * 1000)
                 logger.info("BRAIN: response received from %s in %.1fs", provider_name, time.time() - attempt_start)
+                try:
+                    if hasattr(response, 'response_metadata'):
+                        response.response_metadata = response.response_metadata or {}
+                        response.response_metadata["provider"] = provider_name
+                except Exception:
+                    pass
                 return response
 
             except asyncio.TimeoutError:
@@ -736,7 +758,7 @@ class HiveBrain:
         tools: Optional[List[Any]] = None,
         mode: str = "general",
         expected_ctx_tokens: int = 1000,
-        max_time_budget: float = 30.0,
+        max_time_budget: float = 300.0,
     ):
         started = time.time()
         used_provider = "unknown"
@@ -822,7 +844,7 @@ class _LazyBrain:
         tools: Optional[List[Any]] = None,
         mode: str = "general",
         expected_ctx_tokens: int = 1000,
-        max_time_budget: float = 30.0,
+        max_time_budget: float = 120.0,
     ):
         return await self._get().invoke(
             messages=messages,
@@ -838,7 +860,7 @@ class _LazyBrain:
         tools: Optional[List[Any]] = None,
         mode: str = "general",
         expected_ctx_tokens: int = 1000,
-        max_time_budget: float = 30.0,
+        max_time_budget: float = 120.0,
     ):
         return await self._get().ainvoke(
             messages=messages,

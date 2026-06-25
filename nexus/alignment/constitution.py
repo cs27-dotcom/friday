@@ -48,12 +48,14 @@ def load_constitution() -> dict:
 
     if not stored_hash:
         data["hash"] = current_hash
+        data.setdefault("metadata", {})
         data["metadata"]["signed"] = True
         _save_constitution(data)
 
     _CONSTITUTION = data
     _SEALED = True
-    logger.info("Constitution v%s loaded. Hash: %s...", data["metadata"]["version"], current_hash[:16])
+    meta = data.get("metadata", {})
+    logger.info("Constitution v%s loaded. Hash: %s...", meta.get("version", "?"), current_hash[:16])
     return data
 
 

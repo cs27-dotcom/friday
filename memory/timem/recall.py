@@ -5,8 +5,6 @@ Three-step pipeline:
   2. Candidate Selection — hybrid score (semantic + BM25)
   3. LLM Gating — optional LLM filter for relevance
 """
-import json
-import time
 import logging
 from typing import Optional, List, Tuple, Dict
 from enum import Enum
@@ -165,6 +163,5 @@ class ComplexityAwareRecall:
 
     def _describe_level(self, node: TMTNode) -> str:
         return LEVEL_NAMES.get(node.level.value, f"L{node.level.value}")
-
 
 

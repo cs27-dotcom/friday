@@ -5,7 +5,6 @@ Commands: add cron/interval/date, list, remove, pause, resume, logs, DLQ
 """
 
 import logging
-from typing import Optional
 from langchain_core.tools import tool
 
 logger = logging.getLogger("FRIDAY.Scheduler.Tools")

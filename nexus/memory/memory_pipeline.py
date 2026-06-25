@@ -2,7 +2,6 @@ import re
 import time
 import logging
 from typing import Optional
-from collections import defaultdict
 
 from nexus.observability.agent_metrics import metrics
 

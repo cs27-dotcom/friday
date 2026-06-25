@@ -59,3 +59,10 @@ test_coding_agent.log
 # Temp
 temp/
 tmp/
+
+# Editor/IDE state
+.zcode/
+*.wav
+
+# Diagnostics
+data/diag_test*.wav

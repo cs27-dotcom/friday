@@ -9,11 +9,22 @@ import os
 import json
 import logging
 import time
-from typing import Optional
 
 logger = logging.getLogger("FRIDAY.CodeIndex")
 
 _INDEX_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "data", "code_index.json")
+
+_SCAN_IGNORE_DIRS = {
+    ".git", "__pycache__", ".venv", "venv", "env", "node_modules",
+    ".idea", ".vscode", ".next", "dist", "build",
+    ".mypy_cache", ".pytest_cache", ".ruff_cache",
+    "chroma_db", "qdrant_db", "vector_store", "vectorstore", ".chromadb", ".qdrant",
+    "traces", "exports", "charts", "screenshots",
+    "web_sessions", "session_data",
+    "backups", "rsi_backups", "rsi_code_backups",
+    "vendor", "packages", "site-packages",
+    "Lib", "Scripts",
+}
 
 
 class CodeIndex:
@@ -37,8 +48,9 @@ class CodeIndex:
         start = time.time()
         count = 0
         for dirpath, dirnames, filenames in os.walk(self._root):
-            rel = os.path.relpath(dirpath, self._root)
-            if rel.startswith((".", "venv", "Lib", "Scripts", "__pycache__", ".git", ".venv", "node_modules")):
+            base = os.path.basename(dirpath)
+            if base in _SCAN_IGNORE_DIRS or base.startswith("."):
+                dirnames.clear()
                 continue
             for f in filenames:
                 if f.endswith(".py"):

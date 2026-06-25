@@ -1,6 +1,5 @@
 import re
 import logging
-from typing import Callable
 
 logger = logging.getLogger("FRIDAY.Perception.Fuzzy")
 
@@ -238,17 +237,20 @@ def _simple_phonetic_similar(a: str, b: str) -> bool:
 
 def _substitute_phonetic(word: str) -> str:
     subs = {
-        "k": "c", "c": "k",
-        "ph": "f", "f": "ph",
-        "w": "v", "v": "w",
-        "z": "s", "s": "z",
-        "j": "g", "g": "j",
-        "t": "d", "d": "t",
-        "b": "p", "p": "b",
-        "sh": "s", "ch": "c",
-        "aa": "a", "ee": "i", "oo": "u",
+        "ph": "f",
+        "sh": "s",
+        "ch": "c",
+        "k": "c",
+        "w": "v",
+        "z": "s",
+        "j": "g",
+        "t": "d",
+        "b": "p",
+        "aa": "a",
+        "ee": "i",
+        "oo": "u",
     }
-    result = word
+    result = word.lower()
     for old, new in subs.items():
         result = result.replace(old, new)
     return result
@@ -381,6 +383,6 @@ def match_intent(text: str) -> str:
 
     if best_intent and best_score >= 0.80:
         logger.info("IntentDecode: '%s' → '%s' (score=%.2f)", text[:40], best_intent, best_score)
-        return best_intent
+        return text
 
     return text

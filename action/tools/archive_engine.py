@@ -14,10 +14,8 @@ import os
 import json
 import time
 import uuid
-import zlib
 import sqlite3
 import logging
-import hashlib
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, List, Dict, Any
@@ -170,9 +168,9 @@ class SmartTagger:
         try:
             import httpx
             prompt = (
-                f"Classify this conversation. Reply with JSON only:\n"
+                "Classify this conversation. Reply with JSON only:\n"
                 f"{{\"topic\": \"one of: {', '.join(self.TOPIC_CATEGORIES)}\", "
-                f"\"importance\": 0.0-1.0, \"tags\": [\"tag1\",\"tag2\"]}}\n\n"
+                "\"importance\": 0.0-1.0, \"tags\": [\"tag1\",\"tag2\"]}}\n\n"
                 f"Conversation: {sample[:500]}"
             )
             r = httpx.post(
@@ -545,9 +543,8 @@ class HybridSearcher:
             # Vector similarity on candidates only (fast)
             vector_results = chroma.query(
                 query_embeddings=[query_embedding],
-                n_results=min(limit, len(candidate_ids)),
-                where={"$or": [{"id": id} for id in candidate_ids[:10]]}
-                if len(candidate_ids) > 0 else None
+                n_results=min(limit, len(candidate_ids)) if candidate_ids else limit,
+                ids=candidate_ids[:10] if candidate_ids else None
             )
 
             # Build reranked list
@@ -733,7 +730,7 @@ def save_conversation(messages_json: str, platform: str = "friday", summary: str
         conv_id  = archiver.save(messages, platform=platform, summary=summary)
         stats    = archiver.get_stats()
         return (
-            f"💾 Conversation archived!\n"
+            "💾 Conversation archived!\n"
             f"   ID: {conv_id}\n"
             f"   Total archived: {stats.get('total', 0)} conversations\n"
             f"   Storage: {DB_PATH}\n"

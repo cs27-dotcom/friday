@@ -5,7 +5,6 @@ Injects current simulated state + action predictions into brain_node context.
 import logging
 from typing import Optional, List
 from .mpc_planner import mpc_planner
-from .simulator import SimulationResult
 
 logger = logging.getLogger("FRIDAY.WorldModel.ContextBuilder")
 

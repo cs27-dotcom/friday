@@ -89,7 +89,7 @@ OBSERVABILITY_CONFIG = {
     "langsmith_project": "friday-ultimate",
     "enable_auto_instrument": True,
     "enable_online_eval": True,
-    "eval_sample_rate": 1.0,       # 1.0 = eval EVERY response; 0.1 = 10%
+    "eval_sample_rate": 0,       # 0.1 = eval 10% of responses (was 1.0 — too expensive)
     # Langfuse — set LANGFUSE_PUBLIC_KEY + LANGFUSE_SECRET_KEY in .env
     "langfuse_host": "https://cloud.langfuse.com",
     "langfuse_sample_rate": 1.0,

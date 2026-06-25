@@ -4,7 +4,6 @@ Combines vector similarity (anchor nodes) + Personalized PageRank (graph travers
 No LLM calls at query time — pure embedding + graph traversal.
 """
 import logging
-import time
 from typing import List, Optional, Tuple, Any
 import numpy as np
 
@@ -45,6 +44,7 @@ def hybrid_retrieve(query: str, k_anchor: int = 5, max_hops: int = 2,
 
     scored_notes = list(anchor_notes)
     ppr_scores = _personalized_pagerank(graph, set(seed_node_ids), PPR_ITERATIONS, PPR_DAMPING)
+    graph_context_nodes.sort(key=lambda x: ppr_scores.get(x[0].node_id, 0), reverse=True)
 
     note_texts = []
     seen_content = set()
@@ -61,7 +61,15 @@ def hybrid_retrieve(query: str, k_anchor: int = 5, max_hops: int = 2,
             mw_str = f" (success_rate={mw['ratio']:.0%})" if mw["total"] > 0 else ""
             note_texts.append(f"[Graph:{node.node_type.value}] {node.label}{mw_str} — {node.description[:100]}")
 
-    context = "\n".join(note_texts[:MAX_CONTEXT_TOKENS])
+    context_parts = []
+    total_chars = 0
+    max_chars = MAX_CONTEXT_TOKENS * 4
+    for text in note_texts:
+        if total_chars + len(text) > max_chars:
+            break
+        context_parts.append(text)
+        total_chars += len(text)
+    context = "\n".join(context_parts)
     return [n for n, _ in scored_notes], [n for n, _, _ in graph_context_nodes], context
 
 

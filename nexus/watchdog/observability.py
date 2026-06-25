@@ -9,7 +9,6 @@ FRIDAY — Observability Engine v3 (Phase 11 — OTel + SQLite + Rich Dashboard)
 import os, time, sqlite3, json, logging
 from typing import Optional, List
 from datetime import datetime, timedelta
-from contextlib import contextmanager
 
 logger = logging.getLogger("FRIDAY.Observability")
 

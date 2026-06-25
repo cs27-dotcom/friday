@@ -1,5 +1,4 @@
 import asyncio
-import json
 import logging
 import os
 import sqlite3
@@ -134,15 +133,15 @@ class WhatsAppEdge:
 
         if pair_success.is_set():
             return (
-                f"Pairing successful! FRIDAY is now connected to WhatsApp.\n"
-                f"Use whatsapp_listen_background() to start the message listener."
+                "Pairing successful! FRIDAY is now connected to WhatsApp.\n"
+                "Use whatsapp_listen_background() to start the message listener."
             )
 
         return (
-            f"Scan this QR with WhatsApp (Linked Devices → Link a Device):\n\n"
+            "Scan this QR with WhatsApp (Linked Devices → Link a Device):\n\n"
             f"{result_qr_ascii}\n\n"
             f"QR saved as: {Path(AUTH_DIR) / 'pair_qr.png'}\n"
-            f"Waiting for scan... (run whatsapp_pair() again if timed out)"
+            "Waiting for scan... (run whatsapp_pair() again if timed out)"
         )
 
     async def start_background(self):

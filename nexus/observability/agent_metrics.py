@@ -1,7 +1,6 @@
 import time
 import logging
 from collections import defaultdict
-from typing import Optional
 
 logger = logging.getLogger("FRIDAY.Observability.Metrics")
 

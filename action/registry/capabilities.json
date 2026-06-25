@@ -1,8 +1,8 @@
 {
   "version": "1.0",
-  "generated_at": "2026-06-21T19:13:53",
-  "total_tools": 201,
-  "total_modules": 126,
+  "generated_at": "2026-06-23T21:12:02",
+  "total_tools": 202,
+  "total_modules": 134,
   "tools": [
     {
       "name": "launch_pc_app",
@@ -58,7 +58,7 @@
     },
     {
       "name": "scan_screen_content",
-      "description": "Uses DXcam and OmniParser to 'see' exactly what is on the user's screen.\nReturns a JSON map of buttons, text, and icons.",
+      "description": "TIER 2 — Uses DXcam and OmniParser to 'see' exactly what is on the user's screen.\nReturns a JSON map of buttons, text, and icons.\nPrefer desktop_scan (UIA) for desktop automation — faster and more rel",
       "file_path": "C:\\Users\\ayush\\FRIDAY_ULTIMATE\\action\\registry\\action_bridge.py",
       "function_name": "scan_screen_content",
       "category": "system",
@@ -279,8 +279,8 @@
     },
     {
       "name": "get_system_manifest",
-      "description": "Tool: Return full system capability manifest as formatted text.",
-      "file_path": "C:\\Users\\ayush\\FRIDAY_ULTIMATE\\action\\registry\\manifest_loader.py",
+      "description": "Returns the FRIDAY capability manifest — all registered tools, modules, and feature flags in JSON format. Use this to discover what FRIDAY can do.",
+      "file_path": "C:\\Users\\ayush\\FRIDAY_ULTIMATE\\action\\registry\\action_bridge.py",
       "function_name": "get_system_manifest",
       "category": "system",
       "enabled": true,
@@ -292,8 +292,8 @@
     },
     {
       "name": "search_codebase",
-      "description": "Search FRIDAY's own codebase by symbol name, file path, or keyword.\nFinds classes, functions, modules, and their locations.\nExample: search_codebase('voice engine') or search_codebase('TTS call path')",
-      "file_path": "C:\\Users\\ayush\\FRIDAY_ULTIMATE\\action\\registry\\code_index.py",
+      "description": "Search FRIDAY's own source code for functions, classes, and symbols. query: keyword or fuzzy search term. Returns matching symbols with file paths.",
+      "file_path": "C:\\Users\\ayush\\FRIDAY_ULTIMATE\\action\\registry\\action_bridge.py",
       "function_name": "search_codebase",
       "category": "system",
       "enabled": true,
@@ -305,8 +305,8 @@
     },
     {
       "name": "find_code_implementation",
-      "description": "Locate where a class or function is implemented in FRIDAY's codebase.\nShows file path, line number, and surrounding code.\nExample: find_code_implementation('VoiceEngine') or find_code_implementation('",
-      "file_path": "C:\\Users\\ayush\\FRIDAY_ULTIMATE\\action\\registry\\code_index.py",
+      "description": "Find where a function or class is defined in FRIDAY's codebase. name: symbol name. Returns file path and line number.",
+      "file_path": "C:\\Users\\ayush\\FRIDAY_ULTIMATE\\action\\registry\\action_bridge.py",
       "function_name": "find_code_implementation",
       "category": "system",
       "enabled": true,
@@ -318,8 +318,8 @@
     },
     {
       "name": "get_call_path",
-      "description": "Show who calls a function and what it calls.\nReturns the call chain for a given function name.\nExample: get_call_path('process_user_intent')",
-      "file_path": "C:\\Users\\ayush\\FRIDAY_ULTIMATE\\action\\registry\\code_index.py",
+      "description": "Trace the call chain for a function in FRIDAY's codebase. function_name: function name. Returns sequence of callers.",
+      "file_path": "C:\\Users\\ayush\\FRIDAY_ULTIMATE\\action\\registry\\action_bridge.py",
       "function_name": "get_call_path",
       "category": "system",
       "enabled": true,
@@ -1423,7 +1423,7 @@
     },
     {
       "name": "vision_ocr_screen",
-      "description": "Extract all text from the screen using OCR.\nLAST RESORT — only use when desktop_scan doesn't work (custom UI, games, legacy apps).\n\nlang: Language code (eng, hin, etc.)\nExample: vision_ocr_screen() or",
+      "description": "Extract all text from the screen using OCR.\nTIER 3 — LAST RESORT. ONLY use when desktop_scan AND desktop_verify both fail.\nPreferred chain: desktop_scan → desktop_click/type → desktop_verify → vision_",
       "file_path": "C:\\Users\\ayush\\FRIDAY_ULTIMATE\\action\\registry\\action_bridge.py",
       "function_name": "vision_ocr_screen",
       "category": "system",
@@ -1436,7 +1436,7 @@
     },
     {
       "name": "vision_describe_screen",
-      "description": "Use LLaVA vision AI to describe what's on screen.\nLAST RESORT — only when desktop_scan and OCR both fail.\n\nquestion: What to look for\nExample: vision_describe_screen('What buttons are visible?')",
+      "description": "Use LLaVA vision AI to describe what's on screen.\nTIER 4 — ABSOLUTE LAST RESORT. Only when desktop_scan, desktop_verify, OCR, and screen_analyze all fail.\nPreferred chain: desktop_scan → desktop_click",
       "file_path": "C:\\Users\\ayush\\FRIDAY_ULTIMATE\\action\\registry\\action_bridge.py",
       "function_name": "vision_describe_screen",
       "category": "system",
@@ -1449,7 +1449,7 @@
     },
     {
       "name": "screen_analyze",
-      "description": "Use Vision LLM (DeepSeek-V4 / Opencode) to detect ALL UI elements on screen.\nReturns structured JSON with element type, bounding box, text, and interactability.\nUseful when UIA can't find elements (El",
+      "description": "Use Vision LLM (DeepSeek-V4 / Opencode) to detect ALL UI elements on screen.\nReturns structured JSON with element type, bounding box, text, and interactability.\nTIER 2 — VISION FALLBACK. Use ONLY when",
       "file_path": "C:\\Users\\ayush\\FRIDAY_ULTIMATE\\action\\registry\\action_bridge.py",
       "function_name": "screen_analyze",
       "category": "system",
@@ -2616,6 +2616,19 @@
       "health_error": "",
       "last_health_check": 0.0,
       "latency_ms": 0.0
+    },
+    {
+      "name": "mcp_call_tool",
+      "description": "Call any MCP server tool by name. Use when you need sqlite query, filesystem read, etc.\ntool_name: unique MCP tool name (e.g. 'mcp_sqlite_server_query', 'mcp_filesystem_server_read')\narguments_json: J",
+      "file_path": "C:\\Users\\ayush\\FRIDAY_ULTIMATE\\action\\registry\\action_bridge.py",
+      "function_name": "mcp_call_tool",
+      "category": "system",
+      "enabled": true,
+      "dependencies": [],
+      "health_ok": null,
+      "health_error": "",
+      "last_health_check": 0.0,
+      "latency_ms": 0.0
     }
   ],
   "hidden_modules": [
@@ -2649,6 +2662,14 @@
     "action/sandbox/skill_learner.py",
     "action/scheduler/scheduler_service.py",
     "action/scheduler/scheduler_tools.py",
+    "action/selfrepair/bootaudit.py",
+    "action/selfrepair/healthcollectors.py",
+    "action/selfrepair/issuegraph.py",
+    "action/selfrepair/patchrunner.py",
+    "action/selfrepair/policies.py",
+    "action/selfrepair/promotiongate.py",
+    "action/selfrepair/repairplanner.py",
+    "action/selfrepair/rollback.py",
     "action/self_improve/eval_regression.py",
     "action/self_improve/lesson_store.py",
     "action/self_improve/quality_scorer.py",
@@ -2828,6 +2849,7 @@
     "Cython": "3.2.5",
     "darkdetect": "0.8.0",
     "decorator": "5.3.1",
+    "deepgram-sdk": "7.3.1",
     "deep-translator": "1.11.4",
     "discord.py": "2.7.1",
     "diskcache": "5.6.3",

@@ -1,6 +1,5 @@
 import time
 import logging
-import traceback
 import asyncio
 from typing import Any, Optional, Callable
 from collections import defaultdict
@@ -89,8 +88,13 @@ class ToolGateway:
         try:
             if hasattr(tool, "ainvoke"):
                 output = await tool.ainvoke(args)
+            elif hasattr(tool, "_arun"):
+                output = await tool._arun(**args)
             elif hasattr(tool, "_run"):
-                output = await tool._run(**args)
+                if asyncio.iscoroutinefunction(tool._run):
+                    output = await tool._run(**args)
+                else:
+                    output = tool._run(**args)
             elif asyncio.iscoroutinefunction(tool):
                 output = await tool(**args)
             else:

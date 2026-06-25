@@ -6,7 +6,6 @@ FRIDAY remembers multi-step procedures and can replay them on demand.
 
 import logging, os, json, sqlite3, time
 from typing import Optional, List, Dict, Any
-from datetime import datetime
 
 logger = logging.getLogger("FRIDAY.Workflow.Store")
 

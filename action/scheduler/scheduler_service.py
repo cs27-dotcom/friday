@@ -85,7 +85,7 @@ def _log_job_execution(job_id: str, func_name: str, scheduled_time: str, start_t
         conn.execute(
             "INSERT INTO job_logs (job_id, func_name, scheduled_time, start_time, end_time, success, duration_ms, error, attempt) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (job_id, func_name, scheduled_time, end_time, end_time, 1 if success else 0, duration_ms, error, attempt),
+            (job_id, func_name, scheduled_time, start_time, end_time, 1 if success else 0, duration_ms, error, attempt),
         )
         conn.commit()
         conn.close()
@@ -106,14 +106,18 @@ def _make_retryable(func, job_id, max_attempts=3, base_delay=60):
             try:
                 result = func(*args, **kwargs)
                 duration_ms = (time.time() - start) * 1000
+                end_time = datetime.now(timezone.utc).isoformat()
                 _log_job_execution(job_id, func.__name__, scheduled_time,
-                                   datetime.now(timezone.utc).isoformat(),
+                                   datetime.fromtimestamp(start, timezone.utc).isoformat(),
+                                   end_time,
                                    duration_ms=duration_ms, success=True, attempt=attempt)
                 return result
             except Exception as e:
                 duration_ms = (time.time() - start) * 1000
+                end_time = datetime.now(timezone.utc).isoformat()
                 _log_job_execution(job_id, func.__name__, scheduled_time,
-                                   datetime.now(timezone.utc).isoformat(),
+                                   datetime.fromtimestamp(start, timezone.utc).isoformat(),
+                                   end_time,
                                    duration_ms=duration_ms, success=False, error=str(e), attempt=attempt)
                 if attempt >= max_attempts:
                     _move_to_dlq(job_id, func.__name__, args, kwargs, str(e), attempt)

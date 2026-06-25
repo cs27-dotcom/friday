@@ -19,7 +19,6 @@ Architecture (Supervisor + Fan-out):
 JARVIS Principle: "Divide and Conquer at lightspeed."
 """
 
-import asyncio
 import logging
 import operator
 from typing import Annotated, TypedDict, List, Optional
@@ -316,6 +315,7 @@ class SwarmOrchestrator:
         }
 
         try:
+            final_answer = ""
             async for event in self.graph.astream(initial_state):
                 for node_name, output in event.items():
                     if node_name == "decompose":
@@ -325,16 +325,14 @@ class SwarmOrchestrator:
                     elif node_name == "agent_worker":
                         results = output.get("results", [])
                         if results:
-                            # Extract agent number from result header
                             header = results[0][:50] if results else ""
                             callback(f"✅ {header}...")
 
                     elif node_name == "synthesize":
                         callback(f"🔀 Synthesizing all agent results...")
+                        final_answer = output.get("final_answer", "")
 
-            # Get final state
-            final_state = await self.graph.ainvoke(initial_state)
-            return final_state.get("final_answer", "No result")
+            return final_answer or "No result"
 
         except Exception as e:
             logger.error(f"Swarm stream error: {e}")

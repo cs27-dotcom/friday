@@ -2,7 +2,6 @@ import tkinter as tk
 from PIL import Image, ImageTk
 import queue
 import logging
-import os
 
 logger = logging.getLogger("FRIDAY.Perception.GUI")
 

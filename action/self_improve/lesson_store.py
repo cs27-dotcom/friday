@@ -120,8 +120,8 @@ class LessonStore:
         conn = sqlite3.connect(DB_PATH)
         where = "" if include_inactive else "WHERE is_active=1"
         rows = conn.execute(
-            f"SELECT id, lesson_text, context, source_type, source_action, error_summary, "
-            f"created_at, applied_count, last_applied, is_active "
+            "SELECT id, lesson_text, context, source_type, source_action, error_summary, "
+            "created_at, applied_count, last_applied, is_active "
             f"FROM lessons {where} ORDER BY created_at DESC LIMIT ?", (limit,)
         ).fetchall()
         conn.close()

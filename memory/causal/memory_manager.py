@@ -10,7 +10,6 @@ Episodic + Semantic memory with:
 """
 import time, math, logging, sqlite3, os, json
 from typing import List, Dict, Any, Optional
-from datetime import datetime
 
 logger = logging.getLogger("FRIDAY.Memory.Manager")
 
@@ -176,7 +175,7 @@ class MemoryManager:
                 inj  = round(recent[0] or 0, 1)
                 score= round(recent[1] or 0, 3)
             return (
-                f"🧠 Memory Manager Stats\n"
+                "🧠 Memory Manager Stats\n"
                 f"   Stored memories : {total}\n"
                 f"   Avg injected/req: {inj}\n"
                 f"   Avg quality score: {score}\n"

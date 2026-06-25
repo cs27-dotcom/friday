@@ -331,7 +331,10 @@ def _debug_executor(project: str, step: dict, error_output: str = "") -> str:
         # Find the most recently modified file
         base = Path(PROJECTS_DIR) / project
         py_files = sorted(base.rglob("*.py"), key=lambda p: p.stat().st_mtime, reverse=True)
-        js_files = sorted(base.rglob("*.{jsx,tsx,js,ts}"), key=lambda p: p.stat().st_mtime, reverse=True)
+        js_files = []
+        for ext in ("*.jsx", "*.tsx", "*.js", "*.ts"):
+            js_files.extend(sorted(base.rglob(ext), key=lambda p: p.stat().st_mtime, reverse=True))
+        js_files = sorted(js_files, key=lambda p: p.stat().st_mtime, reverse=True)
         files = [str(p.relative_to(base)) for p in (py_files + js_files)[:3]]
 
     fixed = []
@@ -509,12 +512,12 @@ def _orchestrator(project: str, plan: dict, mode: str = "auto") -> dict:
 
 _active_pipelines: Dict[str, dict] = {}
 
-def _run_pipeline_background(goal: str, framework: str, mode: str):
+def _run_pipeline_background(goal: str, framework: str, mode: str, precomputed_plan=None):
     thread_id = threading.current_thread().name
     logger.info(f"PIPELINE: Background thread for: {goal[:60]}...")
 
     try:
-        plan = _planner_agent(goal, framework)
+        plan = precomputed_plan or _planner_agent(goal, framework)
         project = plan["project_name"]
 
         _active_pipelines[project] = {"status": "running", "plan": plan, "state": {}}
@@ -532,7 +535,8 @@ def _run_pipeline_background(goal: str, framework: str, mode: str):
         logger.info(f"PIPELINE: {project} — {final_state.get('status', 'done')}")
     except Exception as e:
         logger.error(f"PIPELINE: Background thread crashed: {e}", exc_info=True)
-        _active_pipelines[thread_id] = {"status": "error", "error": str(e), "traceback": traceback.format_exc()}
+        project_key = precomputed_plan.get("project_name", thread_id) if precomputed_plan else thread_id
+        _active_pipelines[project_key] = {"status": "error", "error": str(e), "traceback": traceback.format_exc()}
 
 # ═══════════════════════════════════════════════════════════════════════════
 # TIER 5: META-TOOLS (Composite Actions)
@@ -635,18 +639,18 @@ def coding_agent(goal: str, framework: str = "react", mode: str = "auto") -> str
         logger.info(f"AGENT: Meta-tool detected: {meta_name}")
         goal += f"\n\nAlso apply meta-tool: {meta_name}"
 
-    # Run in background thread
+    # Generate initial plan synchronously for display
+    plan = _planner_agent(goal, framework)
+    project = plan["project_name"]
+
+    # Run in background thread with pre-computed plan
     thread = threading.Thread(
         target=_run_pipeline_background,
-        args=(goal, framework, mode),
+        args=(goal, framework, mode, plan),
         daemon=True,
         name=f"coding-agent-{int(time.time())}",
     )
     thread.start()
-
-    # Generate initial plan synchronously for display
-    plan = _planner_agent(goal, framework)
-    project = plan["project_name"]
 
     steps_summary = []
     for s in plan.get("steps", []):
@@ -658,7 +662,7 @@ def coding_agent(goal: str, framework: str = "react", mode: str = "auto") -> str
         f"Pipeline started for: {project}\n"
         f"Framework: {framework} | Mode: {mode}\n"
         f"Total steps: {len(plan.get('steps', []))}\n"
-        f"Plan:\n" + "\n".join(steps_summary) + "\n\n"
+        "Plan:\n" + "\n".join(steps_summary) + "\n\n"
         f"Status: check_pipeline(project='{project}') se dekhte raho."
     )
 
@@ -731,6 +735,3 @@ def list_pipelines() -> str:
 CODING_AGENT_TOOLS = [coding_agent, check_pipeline, list_pipelines]
 
 # For backward compatibility, also export old tools
-from action.coding.repo_tools import REPO_TOOLS
-from action.coding.scaffolder import SCAFFOLD_TOOLS
-from action.coding.coding_pipeline import PIPELINE_TOOLS

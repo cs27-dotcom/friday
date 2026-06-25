@@ -589,7 +589,10 @@ class StreamingPipeline:
           2. Semantic cache (persistent, embedding-based similar query match)
         Results stream via _on_response callback.
         """
-        from rapidfuzz import fuzz
+        try:
+            from rapidfuzz import fuzz
+        except ImportError:
+            fuzz = None
         from memory.semantic_cache import get_cache
         sc = get_cache()
 

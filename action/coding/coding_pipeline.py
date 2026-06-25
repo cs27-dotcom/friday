@@ -1,6 +1,5 @@
 import os, json, logging
 from typing import Optional, List, Dict, Any
-from datetime import datetime
 from langchain_core.tools import tool
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -13,7 +12,6 @@ PROJECTS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../da
 def plan_project(goal: str, project: str = "", context: str = "") -> str:
     """Create a detailed implementation plan for a coding project.
     Returns a structured plan with numbered steps."""
-    from cognition.models.llm_engine import brain
     prompt = f"""You are a Senior Software Architect. Create a detailed implementation plan.
 
 GOAL: {goal}
@@ -69,7 +67,7 @@ def coding_loop(project: str, step: int = 1, instruction: str = "") -> str:
         f"STEP {step}: {step_info['description']}\n"
         f"Target file: {step_info['file']}\n"
         f"Project files:\n{files_str}\n\n"
-        f"Generate the code and use write_file to save it."
+        "Generate the code and use write_file to save it."
     )
 
 

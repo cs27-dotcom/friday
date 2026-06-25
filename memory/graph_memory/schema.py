@@ -41,6 +41,7 @@ class EdgeType(str, Enum):
     CONTRADICTS = "contradicts"
     CAUSES = "causes"
     LINKS_TO = "links_to"
+    RELATED_TO = "related_to"
     EVOLVED_FROM = "evolved_from"
     SUMMARIZES = "summarizes"
     PROVENANCE = "provenance"

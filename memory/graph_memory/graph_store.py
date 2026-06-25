@@ -77,11 +77,15 @@ class GraphStore:
         """)
         conn.commit()
 
-    def upsert_node(self, node: GraphNode) -> bool:
+    def upsert_node(self, node_id: str, node_type, label: str,
+                    description: str = "", importance: float = 0.5,
+                    metadata: Dict = None, embedding: List[float] = None,
+                    created_at: float = 0.0, access_count: int = 0) -> bool:
         conn = self._get_conn()
-        meta_json = json.dumps(node.metadata)
-        emb_bytes = json.dumps(node.embedding) if node.embedding else None
+        meta_json = json.dumps(metadata or {})
+        emb_bytes = json.dumps(embedding) if embedding else None
         now = time.time()
+        node_type_val = node_type.value if hasattr(node_type, 'value') else str(node_type)
         try:
             conn.execute("""
                 INSERT INTO nodes (node_id, node_type, label, description, created_at, updated_at,
@@ -94,9 +98,9 @@ class GraphStore:
                     access_count=access_count+1,
                     importance=excluded.importance,
                     metadata=excluded.metadata
-            """, (node.node_id, node.node_type.value, node.label, node.description,
-                  node.created_at or now, now,
-                  node.access_count, node.importance, meta_json, emb_bytes,
+            """, (node_id, node_type_val, label, description,
+                  created_at or now, now,
+                  access_count, importance, meta_json, emb_bytes,
                   now))
             conn.commit()
             return True
@@ -224,12 +228,12 @@ class GraphStore:
 
     def expire_edge(self, source_id: str, target_id: str, edge_type: str, valid_to: float) -> bool:
         conn = self._get_conn()
-        conn.execute("""
+        cur = conn.execute("""
             UPDATE edges SET valid_to = ?
             WHERE source_id = ? AND target_id = ? AND edge_type = ? AND valid_to IS NULL
         """, (valid_to, source_id, target_id, edge_type))
         conn.commit()
-        return conn.total_changes > 0
+        return cur.rowcount > 0
 
     def update_memory_worth(self, node_id: str, success: bool) -> bool:
         conn = self._get_conn()

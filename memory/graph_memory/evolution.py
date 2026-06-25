@@ -7,7 +7,6 @@ When a new note/memory is added, it automatically:
 """
 import logging
 import json
-import time
 from typing import List, Optional
 from langchain_core.messages import SystemMessage, HumanMessage
 
@@ -111,12 +110,10 @@ async def evolve(new_note: MemoryNote):
             if eid:
                 updated = store.get_note(eid)
                 if updated:
-                    if evo.get("updated_context"):
-                        updated.context = evo["updated_context"][:500]
-                    if evo.get("updated_keywords"):
-                        updated.keywords = list(set(updated.keywords + evo["updated_keywords"]))
-                    if evo.get("updated_tags"):
-                        updated.tags = list(set(updated.tags + evo["updated_tags"]))
+                    new_ctx = evo.get("updated_context", updated.context)
+                    new_kw = list(set(updated.keywords + evo.get("updated_keywords", []))) if evo.get("updated_keywords") else None
+                    new_tags = list(set(updated.tags + evo.get("updated_tags", []))) if evo.get("updated_tags") else None
+                    store.update_note_fields(eid, context=new_ctx, keywords=new_kw, tags=new_tags)
 
         logger.info(f"Evolution: {len(links)} links, {len(evolutions)} evolutions for note {new_note.note_id[:12]}")
 

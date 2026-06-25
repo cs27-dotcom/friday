@@ -14,7 +14,6 @@ Usage:
     await online_evaluator.score(user_input, ai_response, context)
 """
 
-import os
 import json
 import logging
 import time
@@ -166,7 +165,7 @@ class OnlineEvaluator:
 
         try:
             from langchain_core.messages import HumanMessage
-            response = await brain.ainvoke(
+            response = await brain.invoke(
                 [HumanMessage(content=prompt)],
                 mode="lifestyle",
             )

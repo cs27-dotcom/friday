@@ -12,13 +12,9 @@ Runs untrusted code in ephemeral Docker containers with:
 
 import docker
 import os
-import tempfile
-import time
 import threading
 import logging
 import uuid
-import re
-from pathlib import Path
 
 logger = logging.getLogger("FRIDAY.Sandbox.Docker")
 

@@ -68,10 +68,10 @@ def solve_math_exactly(expression: str) -> str:
 
         logger.info(f"✅ SymPy solved: {expression} = {result_str}")
         return (
-            f"✅ EXACT ANSWER (SymPy Verified):\n"
+            "✅ EXACT ANSWER (SymPy Verified):\n"
             f"   Expression: {expression}\n"
             f"   Result: {result_str}{decimal_str}\n"
-            f"   [Zero hallucination — mathematically proven]"
+            "   [Zero hallucination — mathematically proven]"
         )
 
     except ImportError:
@@ -162,21 +162,21 @@ def verify_logic_constraints(constraints_description: str) -> str:
             values = {str(d): str(model[d]) for d in model.decls()}
             values_str = "\n   ".join([f"{k} = {v}" for k, v in values.items()])
             return (
-                f"✅ SATISFIABLE — A valid solution EXISTS:\n"
+                "✅ SATISFIABLE — A valid solution EXISTS:\n"
                 f"   {values_str}\n"
-                f"   [Z3 Verified — mathematically guaranteed]\n"
+                "   [Z3 Verified — mathematically guaranteed]\n"
                 f"   Constraints checked: {len(constraint_exprs)}"
             )
         elif result == unsat:
             return (
-                f"❌ UNSATISFIABLE — These constraints CONTRADICT each other.\n"
+                "❌ UNSATISFIABLE — These constraints CONTRADICT each other.\n"
                 f"   No values can satisfy all {len(constraint_exprs)} conditions simultaneously.\n"
-                f"   [Z3 Proven — logically impossible]"
+                "   [Z3 Proven — logically impossible]"
             )
         else:
             return (
-                f"⚠️ UNKNOWN — Z3 could not determine satisfiability.\n"
-                f"   Constraints may be too complex or involve non-linear arithmetic."
+                "⚠️ UNKNOWN — Z3 could not determine satisfiability.\n"
+                "   Constraints may be too complex or involve non-linear arithmetic."
             )
 
     except ImportError:

@@ -187,6 +187,7 @@ async def evaluate_scenario(
         def callback(text: str):
             response_parts.append(text)
 
+        full_response = ""
         try:
             trace.step("process_user_intent")
             ret = await nexus_instance.process_user_intent(scenario.prompt, callback)

@@ -11,7 +11,6 @@ import pkgutil
 import sys
 import logging
 from typing import List, Any
-from langchain_core.tools import tool
 
 logger = logging.getLogger("FRIDAY.Action.SelfEvolution")
 

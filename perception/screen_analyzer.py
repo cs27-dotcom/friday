@@ -19,12 +19,10 @@ philosophy but uses FRIDAY's existing LLM instead of a dedicated VLM,
 avoiding the ~2-8GB RAM a local VLM would need.
 """
 
-import asyncio
 import base64
 import io
 import json
 import logging
-import os
 import time
 from dataclasses import dataclass, field, asdict
 from enum import Enum

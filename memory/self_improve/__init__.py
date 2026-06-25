@@ -19,10 +19,8 @@ Usage:
   engine.auto_improve()  # Full Observe→Diagnose→Mutate→Evaluate→Promote cycle
 """
 import os
-import json
 import logging
 import threading
-import time
 from typing import Optional, Dict, List, Tuple
 
 logger = logging.getLogger("FRIDAY.RSI")

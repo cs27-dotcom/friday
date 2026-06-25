@@ -12,7 +12,6 @@ import threading
 import uuid
 from typing import Optional, List, Dict, Tuple
 from dataclasses import dataclass, field
-from collections import OrderedDict
 from enum import Enum
 
 logger = logging.getLogger("FRIDAY.Memory.TiMem.TMT")

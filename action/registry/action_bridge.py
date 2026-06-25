@@ -1,5 +1,4 @@
 import logging
-import os
 import json
 import time
 import asyncio
@@ -289,7 +288,7 @@ def whatsapp_edge_status() -> str:
     from nexus.whatsapp_edge.whatsapp_bridge import whatsapp_edge as edge
 
     return (
-        f"WhatsApp Edge Status:\n"
+        "WhatsApp Edge Status:\n"
         f"  Paired: {'✅' if edge.is_paired() else '❌'}\n"
         f"  Listener: {'✅ Active' if getattr(edge, '_running', False) else '⏸ Stopped'}\n"
         f"  QR cached: {'✅' if getattr(edge, '_cached_qr', None) else '❌ No QR generated yet'}"
@@ -356,8 +355,9 @@ def enroll_master_face() -> str:
 @tool
 def scan_screen_content() -> str:
     """
-    Uses DXcam and OmniParser to 'see' exactly what is on the user's screen.
+    TIER 2 — Uses DXcam and OmniParser to 'see' exactly what is on the user's screen.
     Returns a JSON map of buttons, text, and icons.
+    Prefer desktop_scan (UIA) for desktop automation — faster and more reliable.
     """
     from perception.ingestion.screen_engine import screen_eye
     return screen_eye.analyze_grounding()
@@ -395,9 +395,9 @@ async def consult_parent_expert(complex_problem: str) -> str:
     from langchain_core.messages import HumanMessage
 
     expert_prompt = (
-        f"### COMPLEX ARCHITECTURAL CONSULTATION ###\n"
+        "### COMPLEX ARCHITECTURAL CONSULTATION ###\n"
         f"Problem: {complex_problem}\n"
-        f"Response required with Senior Developer precision."
+        "Response required with Senior Developer precision."
     )
     response = await brain.invoke([HumanMessage(content=expert_prompt)])
     return f"PARENT EXPERT ADVICE:\n{response.content}"
@@ -468,9 +468,9 @@ def remember_fact(subject: str, relation: str, obj: str) -> str:
     from memory.causal.knowledge import knowledge_graph
     knowledge_graph.store_triple(subject, relation, obj)
     return (
-        f"✅ Fact permanently stored in Knowledge Graph:\n"
+        "✅ Fact permanently stored in Knowledge Graph:\n"
         f"   ({subject}) --[{relation.upper()}]--> ({obj})\n"
-        f"   [Neo4j Graph Memory — never forgotten]"
+        "   [Neo4j Graph Memory — never forgotten]"
     )
 
 
@@ -657,7 +657,7 @@ def autonomous_code(task: str, output_file: str = "friday_output.py") -> str:
     if not _lazy_import("p6")["available"]:
         return "Phase 6 unavailable. Check logs for import errors."
     try:
-        return friday_code_task(
+        return _lazy_import("p6")["friday_code_task"](
             task=task,
             output_file=output_file,
             repo_root=".",
@@ -688,7 +688,7 @@ def create_tool_on_demand(tool_name: str, tool_description: str) -> str:
     if not _lazy_import("p6")["available"]:
         return "Phase 6 unavailable. Check logs for import errors."
     try:
-        return latm_factory.create_tool_description(tool_name, tool_description)
+        return _lazy_import("p6")["latm_factory"].create_tool_description(tool_name, tool_description)
     except Exception as e:
         return f"Tool creation error: {e}"
 
@@ -819,7 +819,8 @@ def web_verify(expected_url_contains: str = "", expected_text: str = "") -> str:
 def vision_ocr_screen(lang: str = "eng") -> str:
     """
     Extract all text from the screen using OCR.
-    LAST RESORT — only use when desktop_scan doesn't work (custom UI, games, legacy apps).
+    TIER 3 — LAST RESORT. ONLY use when desktop_scan AND desktop_verify both fail.
+    Preferred chain: desktop_scan → desktop_click/type → desktop_verify → vision_ocr_screen → screen_analyze → vision_describe_screen
     
     lang: Language code (eng, hin, etc.)
     Example: vision_ocr_screen() or vision_ocr_screen('hin')
@@ -832,7 +833,8 @@ def vision_ocr_screen(lang: str = "eng") -> str:
 def vision_describe_screen(question: str = "What's on this screen?") -> str:
     """
     Use LLaVA vision AI to describe what's on screen.
-    LAST RESORT — only when desktop_scan and OCR both fail.
+    TIER 4 — ABSOLUTE LAST RESORT. Only when desktop_scan, desktop_verify, OCR, and screen_analyze all fail.
+    Preferred chain: desktop_scan → desktop_click/type → desktop_verify → vision_ocr_screen → screen_analyze → vision_describe_screen
     
     question: What to look for
     Example: vision_describe_screen('What buttons are visible?')
@@ -846,7 +848,9 @@ def screen_analyze(query: str = "") -> str:
     """
     Use Vision LLM (DeepSeek-V4 / Opencode) to detect ALL UI elements on screen.
     Returns structured JSON with element type, bounding box, text, and interactability.
-    Useful when UIA can't find elements (Electron, games, legacy apps, custom canvases).
+    TIER 2 — VISION FALLBACK. Use ONLY when desktop_scan + desktop_verify fail.
+    Do NOT use this for every screen task — prefer desktop_scan (UIA) first.
+    Preferred chain: desktop_scan → desktop_click/type → desktop_verify → screen_analyze → vision_describe_screen
     
     query: Optional task-specific question (e.g., "find the submit button")
     Example: screen_analyze() or screen_analyze('Where is the search box?')
@@ -1073,7 +1077,7 @@ def rsi_status(detail: str = "") -> str:
             return "\n".join(parts)
         status = engine.get_status()
         return (
-            f"[RSI Status]\n"
+            "[RSI Status]\n"
             f"  Enabled: {status['enabled']}\n"
             f"  Cycles: {status['cycle']}\n"
             f"  Archive: {status['archive_count']} improvements\n"
@@ -1260,15 +1264,13 @@ def world_model_status() -> str:
 
 # ─── UNIFIED 2030+ TOOL REGISTRY ─────────────────────────────────────────────
 
-def get_native_tools() -> list:
-    """
-    Returns ALL available tools:
-    - Original native tools
-    - Phase 1: Neuro-Symbolic (SymPy + Z3 + Physics)
-    - Phase 2: Safe Sandbox (AST verified execution + LATM)
-    - Phase 3: Knowledge Graph (Neo4j + Qdrant hybrid)
-    - Dynamic: FRIDAY's self-created tools (loaded from disk)
-    """
+_native_tools_cache = None
+_DOMAIN_TOOL_CACHE = {}
+
+
+def _build_all_tools() -> list:
+    """Build complete tool list once. Called lazily and cached."""
+    from action.sandbox.skill_learner import skill_factory
     from action.sandbox.skill_learner import skill_factory
 
     # ── Voice tools ─────────────────────────────────────────────────────
@@ -1283,8 +1285,30 @@ def get_native_tools() -> list:
     # ── Layer 1-3: Self-awareness tools (registry + manifest + code index) ──
     _awareness_tools = []
     try:
-        from action.registry.manifest_loader import get_system_manifest
-        from action.registry.code_index import search_codebase, find_code_implementation, get_call_path
+        from action.registry.manifest_loader import get_system_manifest as _get_system_manifest
+        from action.registry.code_index import search_codebase as _search_codebase, find_code_implementation as _find_code_implementation, get_call_path as _get_call_path
+        from langchain_core.tools import tool as _aw_tool
+
+        @_aw_tool
+        def get_system_manifest() -> str:
+            """Returns the FRIDAY capability manifest — all registered tools, modules, and feature flags in JSON format. Use this to discover what FRIDAY can do."""
+            return _get_system_manifest()
+
+        @_aw_tool
+        def search_codebase(query: str) -> str:
+            """Search FRIDAY's own source code for functions, classes, and symbols. query: keyword or fuzzy search term. Returns matching symbols with file paths."""
+            return _search_codebase(query)
+
+        @_aw_tool
+        def find_code_implementation(name: str) -> str:
+            """Find where a function or class is defined in FRIDAY's codebase. name: symbol name. Returns file path and line number."""
+            return _find_code_implementation(name)
+
+        @_aw_tool
+        def get_call_path(function_name: str) -> str:
+            """Trace the call chain for a function in FRIDAY's codebase. function_name: function name. Returns sequence of callers."""
+            return _get_call_path(function_name)
+
         _awareness_tools = [
             get_system_manifest,
             search_codebase,
@@ -2069,6 +2093,51 @@ def get_native_tools() -> list:
     except Exception as _p14_err:
         logger.warning(f"Phase 14 Phone tools unavailable: {_p14_err}")
 
+    # ── MCP: External Tool Servers (sqlite, filesystem, etc.) ─────────
+    _mcp_tools = []
+    _mcp = _get_mcp()
+    if _mcp and _mcp.initialized and _mcp.mcp_tools:
+        for _unique_name, _info in _mcp.mcp_tools.items():
+            _server = _info["server"]
+            _orig_name = _info["original_name"]
+            _desc = _info.get("description", f"MCP tool: {_orig_name} (server: {_server})")
+
+            def _make_mcp_wrapper(name=_unique_name, desc=_desc, tname=_unique_name):
+                @tool(tname, description=desc)
+                def _impl(arguments_json: str = "{}") -> str:
+                    import json, asyncio
+                    mm = _get_mcp()
+                    args = json.loads(arguments_json) if arguments_json.strip() else {}
+                    loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(loop)
+                    try:
+                        return loop.run_until_complete(mm.call_mcp_tool(name, args))
+                    finally:
+                        loop.close()
+                return _impl
+
+            _mcp_tools.append(_make_mcp_wrapper())
+    # Generic fallback MCP tool (always registered, works even if servers connect later)
+    @tool
+    def mcp_call_tool(tool_name: str, arguments_json: str = "{}") -> str:
+        """Call any MCP server tool by name. Use when you need sqlite query, filesystem read, etc.
+tool_name: unique MCP tool name (e.g. 'mcp_sqlite_server_query', 'mcp_filesystem_server_read')
+arguments_json: JSON string of arguments
+Example: mcp_call_tool('mcp_sqlite_server_query', '{"query":"SELECT * FROM users"}')"""
+        import json, asyncio
+        mm = _get_mcp()
+        args = json.loads(arguments_json) if arguments_json.strip() else {}
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            result = loop.run_until_complete(mm.call_mcp_tool(tool_name, args))
+            return result
+        finally:
+            loop.close()
+
+    if _mcp_tools:
+        logger.info(f"MCP tools loaded: {len(_mcp_tools)} from {len(_mcp.sessions)} servers")
+
     all_tools = (
         native_list + symbolic_list + sandbox_list +
         graph_list + swarm_list + phase6_list +
@@ -2076,7 +2145,8 @@ def get_native_tools() -> list:
         phase10_list + phase11_desktop_list + phase11_web_list +
         phase12_verify_list + phase13_vision_list + phase23_cache_list + phase24_timem_list + phase25_rsi_list + phase26_wm_list + phase27_graph_memory_list + phase28_alignment_list +
         _phone_tools + _coding_tools + _dev_tools + _deploy_tools + _scheduler_tools +
-        _self_improve_tools + _workflow_tools + _personal_tools + _control_tools + learned_list
+        _self_improve_tools + _workflow_tools + _personal_tools + _control_tools + learned_list +
+        _mcp_tools + [mcp_call_tool]
     )
 
     logger.info(
@@ -2091,6 +2161,39 @@ def get_native_tools() -> list:
         f"{len(_dev_tools)} dev_watch | {len(_deploy_tools)} deploy | {len(_scheduler_tools)} scheduler | "
         f"{len(_self_improve_tools)} self_improve | {len(_workflow_tools)} workflow | "
         f"{len(_personal_tools)} personal | {len(_control_tools)} control | "
-        f"{len(phase23_cache_list)} cache | {len(phase24_timem_list)} timem | {len(phase25_rsi_list)} rsi | {len(phase26_wm_list)} world_model | {len(phase27_graph_memory_list)} graph_mem | {len(phase28_alignment_list)} align | {len(learned_list)} learned = {len(all_tools)} TOTAL"
+        f"{len(phase23_cache_list)} cache | {len(phase24_timem_list)} timem | {len(phase25_rsi_list)} rsi | {len(phase26_wm_list)} world_model | {len(phase27_graph_memory_list)} graph_mem | {len(phase28_alignment_list)} align | {len(learned_list)} learned | {len(_mcp_tools)} mcp = {len(all_tools)} TOTAL"
     )
+
+    _DOMAIN_TOOL_CACHE["core"] = native_list + symbolic_list + sandbox_list + swarm_list + _awareness_tools
+    _DOMAIN_TOOL_CACHE["memory"] = graph_list + phase7_list + phase8_list + phase23_cache_list + phase24_timem_list + phase27_graph_memory_list
+    _DOMAIN_TOOL_CACHE["desktop"] = phase11_desktop_list + phase11_web_list + phase12_verify_list
+    _DOMAIN_TOOL_CACHE["vision"] = phase13_vision_list
+    _DOMAIN_TOOL_CACHE["coding"] = _coding_tools + _dev_tools + _deploy_tools + phase6_list
+    _DOMAIN_TOOL_CACHE["system"] = phase10_list + phase25_rsi_list + phase26_wm_list + phase28_alignment_list + _scheduler_tools + _control_tools
+    _DOMAIN_TOOL_CACHE["health"] = phase9_list
+    _DOMAIN_TOOL_CACHE["phone"] = _phone_tools
+    _DOMAIN_TOOL_CACHE["self_improve"] = _self_improve_tools + _workflow_tools + _personal_tools + learned_list
+    _DOMAIN_TOOL_CACHE["mcp"] = _mcp_tools + [mcp_call_tool]
+
     return all_tools
+
+
+def get_native_tools(domain: str = "all") -> list:
+    global _native_tools_cache
+    if _native_tools_cache is None:
+        _native_tools_cache = _build_all_tools()
+    if domain == "all":
+        return _native_tools_cache
+    return _DOMAIN_TOOL_CACHE.get(domain, [])
+
+
+def get_tool_domains() -> dict:
+    if _native_tools_cache is None:
+        get_native_tools()
+    return {k: len(v) for k, v in _DOMAIN_TOOL_CACHE.items()}
+
+
+def get_native_tools_invalidate():
+    global _native_tools_cache
+    _native_tools_cache = None
+    _DOMAIN_TOOL_CACHE.clear()

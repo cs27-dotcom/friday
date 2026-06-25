@@ -4,7 +4,6 @@ Records latency, error rates, tool success rates per time window.
 Triggers RSI cycle when thresholds are breached.
 """
 import os
-import json
 import time
 import sqlite3
 import logging

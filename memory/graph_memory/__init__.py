@@ -9,7 +9,6 @@ Usage:
     context = await engine.retrieve_context("what did we talk about last?")
     await engine.remember("user text", "agent text", session_id="s1")
 """
-import asyncio
 import logging
 import time
 import threading

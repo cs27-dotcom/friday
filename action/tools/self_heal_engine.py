@@ -382,7 +382,13 @@ def _git_commit(repo_root: str, file_path: str, message: str) -> tuple[bool, str
             cwd=repo_root, capture_output=True, text=True
         )
         if result.returncode == 0:
-            sha = result.stdout.split("]")[0].split("[")[-1].split()[-1]
+            sha = result.stdout.strip().split("]")[0].split("[")[-1].split()[-1] if result.stdout.strip() else ""
+            if not sha:
+                try:
+                    sha_result = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo_root, capture_output=True, text=True)
+                    sha = sha_result.stdout.strip()
+                except Exception:
+                    sha = ""
             logger.info(f"Git committed: {sha}")
             return True, sha
     except Exception as e:

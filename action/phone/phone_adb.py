@@ -62,11 +62,11 @@ class ADBBridge:
         """Send SMS via ADB intent."""
         if not self.is_connected:
             return "NO_DEVICE"
-        encoded = message.replace(" ", "%s").replace("'", "\\'")
+        encoded = message.replace("'", "\\'")
         cmd = (
-            f'shell am start -a android.intent.action.SENDTO '
+            'shell am start -a android.intent.action.SENDTO '
             f'-d sms:{phone} --es sms_body "{encoded}" '
-            f'--ez exit_on_sent true'
+            '--ez exit_on_sent true'
         )
         self._raw(cmd)
         time.sleep(0.5)
@@ -80,7 +80,7 @@ class ADBBridge:
             return "NO_DEVICE"
         encoded_msg = message.replace(" ", "\\ ").replace("'", "\\'")
         cmd = (
-            f'shell service call isms 7 i32 0 s16 "com.android.mms.service" '
+            'shell service call isms 7 i32 0 s16 "com.android.mms.service" '
             f's16 "{phone}" s16 "null" s16 "{encoded_msg}" s16 "null" s16 "null"'
         )
         out = self._raw(cmd)
@@ -251,13 +251,13 @@ class ADBBridge:
                 val = self._raw(f"shell getprop {prop}").strip()
                 info[key] = val if val else "unknown"
         try:
-            bat = self._raw("shell dumpsys battery | findstr /i level").strip()
+            bat = self._raw("shell dumpsys battery | grep -i level").strip()
             info["battery"] = bat.split(":")[-1].strip() + "%" if ":" in bat else "unknown"
         except Exception:
             info["battery"] = "unknown"
         # Network
         try:
-            net = self._raw("shell dumpsys telephony registry | findstr /i \"mDataNetworkType mPhoneType\"").strip()
+            net = self._raw("shell dumpsys telephony registry | grep -i \"mDataNetworkType mPhoneType\"").strip()
             info["network"] = net[:60] if net else "unknown"
         except Exception:
             info["network"] = "unknown"

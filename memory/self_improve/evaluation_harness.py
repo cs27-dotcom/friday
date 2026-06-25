@@ -3,8 +3,6 @@ EvaluationHarness — Regression test + benchmark runner.
 Validates patches before promotion.
 """
 import os
-import sys
-import json
 import time
 import logging
 import subprocess

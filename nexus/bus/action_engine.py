@@ -3,7 +3,6 @@ import logging
 
 from langchain_core.messages import SystemMessage, HumanMessage
 from langchain_core.messages import trim_messages
-from langchain_core.messages import AIMessage
 from cognition.models.llm_engine import brain
 from nexus.gateway.tool_gateway import ToolGateway
 from nexus.observability.agent_metrics import metrics

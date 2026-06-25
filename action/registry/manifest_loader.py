@@ -14,18 +14,42 @@ logger = logging.getLogger("FRIDAY.ManifestLoader")
 
 _MANIFEST_PATH = os.path.join(os.path.dirname(__file__), "capabilities.json")
 
+_SCAN_IGNORE_DIRS = {
+    ".git", "__pycache__", ".venv", "venv", "env", "node_modules",
+    ".idea", ".vscode", ".next", "dist", "build",
+    ".mypy_cache", ".pytest_cache", ".ruff_cache",
+    "chroma_db", "qdrant_db", "vector_store", "vectorstore", ".chromadb", ".qdrant",
+    "traces", "exports", "charts", "screenshots",
+    "web_sessions", "session_data",
+    "backups", "rsi_backups", "rsi_code_backups",
+    "vendor", "packages", "site-packages",
+    "Lib", "Scripts",
+}
+
+_SCAN_SKIP_EXT = {
+    ".db", ".sqlite", ".sqlite3",
+    ".pyc", ".pyo",
+    ".zip", ".tar", ".gz", ".rar",
+    ".bak", ".backup",
+    ".log",
+    ".png", ".jpg", ".jpeg", ".gif", ".ico",
+    ".whl", ".egg",
+    ".pdf", ".docx", ".xlsx",
+}
+
 
 def _discover_modules() -> dict:
     """Scan the repo for Python modules — both exposed and hidden."""
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     modules = {}
     for dirpath, dirnames, filenames in os.walk(root):
-        rel = os.path.relpath(dirpath, root)
-        if rel.startswith((".", "venv", "Lib", "Scripts", "Lib", "__pycache__", ".git", ".venv", "node_modules")):
+        base = os.path.basename(dirpath)
+        if base in _SCAN_IGNORE_DIRS or base.startswith("."):
+            dirnames.clear()
             continue
         for f in filenames:
             if f.endswith(".py") and f != "__init__.py":
-                mod_path = os.path.join(rel, f).replace("\\", "/")
+                mod_path = os.path.join(os.path.relpath(dirpath, root), f).replace("\\", "/")
                 modules[mod_path] = {"exists": True}
     return modules
 
@@ -47,7 +71,6 @@ def _get_feature_flags() -> dict:
 
 def generate_manifest(registry, tools_list: list = None) -> dict:
     """Generate full capability manifest from registry + scan."""
-    from action.registry.tool_registry import ToolEntry
 
     tool_entries = registry.export_json() if registry else []
 

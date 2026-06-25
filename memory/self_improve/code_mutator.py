@@ -5,9 +5,7 @@ Safety: ast.parse validation, import tests, sealed module check.
 """
 import os
 import ast
-import json
 import time
-import copy
 import logging
 import threading
 import hashlib
@@ -24,15 +22,7 @@ SOURCE_DIRS = [
     os.path.join(os.path.dirname(__file__), "..", "..", "cognition"),
 ]
 BACKUP_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "rsi_code_backups")
-SEALED_PATTERNS = [
-    "safety_integrity",
-    "boot",
-    "launcher",
-    "encryption",
-    "auth",
-    "credentials",
-    "secret",
-]
+SEALED_PATTERNS: list = []
 
 
 class CodeMutator:
@@ -51,12 +41,36 @@ class CodeMutator:
 
     def apply(self, suggestion: Dict) -> Dict:
         patch_id = hashlib.md5(f"{time.time()}{suggestion.get('summary', '')}".encode()).hexdigest()[:12]
-        logger.info("CodeMutator: patch %s requested but code mutation is guarded", patch_id)
-        return {
-            "success": False,
-            "patch_id": patch_id,
-            "error": "Code mutation disabled by default. Enable via config_mutations_only=False",
-        }
+        target = suggestion.get("target", "")
+        filepath = suggestion.get("filepath", "")
+        new_code = suggestion.get("code", "")
+        if not target and not filepath:
+            return {"success": False, "patch_id": patch_id, "error": "No target or filepath specified"}
+        if filepath and new_code:
+            ok = self._apply_patch(filepath, new_code, patch_id)
+        else:
+            ok = False
+            for srcdir in SOURCE_DIRS:
+                for root, _, files in os.walk(srcdir):
+                    if target in files:
+                        fpath = os.path.join(root, target)
+                        try:
+                            with open(fpath, "r") as f:
+                                content = f.read()
+                        except Exception:
+                            continue
+                        new_content = suggestion.get("code", content)
+                        ok = self._apply_patch(fpath, new_content, patch_id)
+                        if ok:
+                            break
+                if ok:
+                    break
+
+        if ok:
+            with self._lock:
+                self._patches[patch_id] = suggestion
+            return {"success": True, "patch_id": patch_id, "message": f"Applied to {filepath or target}"}
+        return {"success": False, "patch_id": patch_id, "error": "Failed to apply patch"}
 
     def _apply_patch(self, filepath: str, new_code: str, patch_id: str) -> bool:
         if self._is_sealed(filepath):

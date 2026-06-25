@@ -11,10 +11,7 @@ FRIDAY Context Engine — Phase 7
 """
 
 import os
-import json
-import time
 import logging
-import subprocess
 from pathlib import Path
 from typing import Optional
 

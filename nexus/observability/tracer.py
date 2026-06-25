@@ -191,22 +191,20 @@ def trace(
         attrs = dict(attributes or {})
         if span_type:
             attrs["span.type"] = span_type
-
-        with tracer.start_as_current_span(name, attributes=attrs or None) as span:
+        cm = tracer.start_as_current_span(name, attributes=attrs or None)
+    except (AttributeError, Exception):
+        yield None
+        return
+    with cm as span:
+        try:
+            yield span
+        except Exception as e:
             try:
-                yield span
-            except Exception as e:
-                try:
-                    span.set_status(otel_status("error"))
-                    span.record_exception(e)
-                except Exception:
-                    pass
-                raise
-    except AttributeError:
-        # No-op fallback when tracer is not a real OTel tracer
-        yield None
-    except Exception:
-        yield None
+                span.set_status(otel_status("error"))
+                span.record_exception(e)
+            except Exception:
+                pass
+            raise
 
 
 def otel_status(status: str):

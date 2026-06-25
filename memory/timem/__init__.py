@@ -12,14 +12,11 @@ Usage:
   engine.store_turn("user asked to open chrome")
   results = engine.recall("what apps does user like")
 """
-import os
-import json
 import time
 import logging
 import threading
 import asyncio
 from typing import Optional, List, Tuple, Dict
-from langchain_core.tools import tool
 
 from .tmt import TemporalMemoryTree, TMTNode, MemoryLevel
 from .consolidator import MemoryConsolidator

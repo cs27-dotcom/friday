@@ -4,7 +4,6 @@ Level-specific LLM prompts control abstraction granularity.
 L1 (Segments) → L2 (Sessions): Summarize facts into session themes.
 L2 (Sessions) → L3 (Profile): Extract stable user traits from sessions.
 """
-import json
 import time
 import logging
 import threading

@@ -4,7 +4,6 @@ Predicts next state given current state + candidate action.
 Supports RAG grounding from TiMem + 3-scale scoring (complete/on-track/incorrect).
 """
 import logging
-import asyncio
 import json
 from typing import Optional, List, Tuple, Dict, Any
 from langchain_core.messages import SystemMessage, HumanMessage

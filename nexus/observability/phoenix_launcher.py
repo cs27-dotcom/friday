@@ -14,7 +14,6 @@ import sys
 import time
 import logging
 import subprocess
-import threading
 from typing import Optional
 
 logger = logging.getLogger("FRIDAY.Observability.Phoenix")
@@ -37,7 +36,6 @@ def launch_phoenix_server(port: int = PHOENIX_PORT, host: str = PHOENIX_HOST) ->
     logger.info(f"Launching Phoenix observability server at {url} ...")
 
     try:
-        import socket
 
         proc = subprocess.Popen(
             [sys.executable, "-m", "phoenix.server.main", "serve",

@@ -5,8 +5,6 @@ Nightly job: recompute scores, decay warm memories, summarize cold, prune forgot
 """
 import logging
 import time
-import json
-from typing import Optional
 
 from .graph_store import get_graph_store
 from .note_store import get_note_store
@@ -47,7 +45,8 @@ async def run_forgetting_cycle():
         if salience < COLD_THRESHOLD:
             if len(note.content) > 300:
                 summary = note.content[:200]
-                store.update_linked_notes(note.note_id, ["_summarized"])
+                existing_links = getattr(note, 'linked_notes', []) or []
+                store.update_linked_notes(note.note_id, existing_links + ["_summarized"])
                 summarized += 1
 
         if salience < 0.05 and age_days > 7:

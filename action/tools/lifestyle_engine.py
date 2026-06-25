@@ -256,17 +256,17 @@ class CrossDeviceSync:
 
             ip = self.get_local_ip()
             return (
-                f"🌐 Cross-Device Sync Server Started!\n"
+                "🌐 Cross-Device Sync Server Started!\n"
                 f"   Address: ws://{ip}:{self.port}\n"
                 f"   Connect from phone: ws://{ip}:{self.port}\n"
                 f"   Devices connected: {len(self.clients)}\n"
-                f"   (Install websockets: pip install websockets)"
+                "   (Install websockets: pip install websockets)"
             )
 
         except ImportError:
             ip = self.get_local_ip()
             return (
-                f"Install websockets: pip install websockets\n"
+                "Install websockets: pip install websockets\n"
                 f"Then connect to: ws://{ip}:{self.port}"
             )
         except Exception as e:
@@ -284,7 +284,7 @@ class CrossDeviceSync:
         ip = self.get_local_ip()
         running = self._thread and self._thread.is_alive()
         return (
-            f"📡 Cross-Device Sync Status\n"
+            "📡 Cross-Device Sync Status\n"
             f"   Server: {'🟢 Running' if running else '🔴 Stopped'}\n"
             f"   Address: ws://{ip}:{self.port}\n"
             f"   Connected devices: {len(self.clients)}\n"
@@ -821,10 +821,10 @@ class BiometricMonitor:
             models = [m["name"] for m in r.json().get("models", [])]
             if models:
                 prompt = (
-                    f"Based on this health data, give 3 specific, actionable tips:\n"
+                    "Based on this health data, give 3 specific, actionable tips:\n"
                     f"{data_str}\n\n"
-                    f"DISCLAIMER: Not medical advice. Consult a doctor for medical decisions.\n"
-                    f"Keep response concise and practical."
+                    "DISCLAIMER: Not medical advice. Consult a doctor for medical decisions.\n"
+                    "Keep response concise and practical."
                 )
                 resp = httpx.post(
                     "http://localhost:11434/api/chat",
@@ -989,11 +989,11 @@ class MedicalAssistant:
             if models:
                 prompt = (
                     f"The user reports these symptoms: {symptoms}\n\n"
-                    f"Provide:\n"
-                    f"1. POSSIBLE CAUSES: 3-4 common causes (not diagnosis)\n"
-                    f"2. SELF-CARE TIPS: General comfort measures\n"
-                    f"3. WHEN TO SEE DOCTOR: Warning signs that need immediate care\n\n"
-                    f"Always remind: This is NOT medical diagnosis. Consult a doctor."
+                    "Provide:\n"
+                    "1. POSSIBLE CAUSES: 3-4 common causes (not diagnosis)\n"
+                    "2. SELF-CARE TIPS: General comfort measures\n"
+                    "3. WHEN TO SEE DOCTOR: Warning signs that need immediate care\n\n"
+                    "Always remind: This is NOT medical diagnosis. Consult a doctor."
                 )
                 resp = httpx.post(
                     "http://localhost:11434/api/chat",

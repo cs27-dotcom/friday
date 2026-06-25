@@ -10,7 +10,6 @@ Architecture:
 """
 import logging
 import time
-from typing import Optional
 
 logger = logging.getLogger("FRIDAY.DesktopService")
 
@@ -18,13 +17,13 @@ logger = logging.getLogger("FRIDAY.DesktopService")
 _CONTROL_NAMES = {
     50000: "Window", 50001: "Pane", 50002: "Button", 50003: "CheckBox",
     50004: "ComboBox", 50006: "Edit", 50007: "Hyperlink", 50008: "Image",
-    50009: "ListItem", 50010: "ListControl", 50011: "Menu", 50012: "MenuBar",
+    50009: "ListItem", 50010: "List", 50011: "Menu", 50012: "MenuBar",
     50013: "MenuItem", 50014: "ProgressBar", 50015: "RadioButton",
     50016: "ScrollBar", 50017: "Slider", 50018: "Spinner", 50019: "StatusBar",
     50020: "Tab", 50021: "TabItem", 50022: "Text", 50023: "ToolBar",
     50024: "ToolTip", 50025: "Tree", 50026: "TreeItem", 50027: "Custom",
     50028: "Group", 50029: "Thumb", 50030: "DataGrid", 50031: "DataItem",
-    50032: "Document", 50033: "SplitButton", 50034: "CalendarControl",
+    50032: "Document", 50033: "SplitButton", 50034: "Calendar",
     50035: "TitleBar", 50036: "Header", 50037: "HeaderItem",
     50038: "Table", 50039: "AppBar", 50041: "Separator", 50042: "SemanticZoom",
 }

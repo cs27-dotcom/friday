@@ -13,7 +13,6 @@ import os, time, json, socket, subprocess, signal, logging, threading
 from pathlib import Path
 from typing import Optional, Dict, List, Callable
 from dataclasses import dataclass, field
-from datetime import datetime
 
 logger = logging.getLogger("FRIDAY.Dev.Server")
 
@@ -322,8 +321,8 @@ class DevServerSupervisor:
             if not ss or not ss.process:
                 return f"No log for '{name}'"
             try:
-                out = ss.process.stdout.read() if ss.process.stdout else ""
-                err = ss.process.stderr.read() if ss.process.stderr else ""
+                out = ss.process.stdout.read1(4096).decode("utf-8", errors="replace") if ss.process.stdout else ""
+                err = ss.process.stderr.read1(4096).decode("utf-8", errors="replace") if ss.process.stderr else ""
             except Exception:
                 out = err = ""
         combined = (out + "\n" + err)[-2000:]

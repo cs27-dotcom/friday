@@ -78,8 +78,8 @@ def decide(
     if past_failures > 0 or uncertainty > 0.6:
         return RegulationDecision(
             should_simulate=True,
-            lookahead_steps=2,
-            num_candidates=5,
+            lookahead_steps=1,
+            num_candidates=1,
             reason=f"Past failures ({past_failures}) or high uncertainty ({uncertainty:.2f})",
             confidence=0.8,
         )
@@ -88,8 +88,8 @@ def decide(
     if has_high_risk:
         return RegulationDecision(
             should_simulate=True,
-            lookahead_steps=2,
-            num_candidates=5,
+            lookahead_steps=1,
+            num_candidates=1,
             reason="High-risk action detected",
             confidence=0.9,
         )
@@ -98,8 +98,8 @@ def decide(
     if has_complex:
         return RegulationDecision(
             should_simulate=True,
-            lookahead_steps=2,
-            num_candidates=3,
+            lookahead_steps=1,
+            num_candidates=1,
             reason="Complex task detected",
             confidence=0.75,
         )
@@ -109,7 +109,7 @@ def decide(
         return RegulationDecision(
             should_simulate=True,
             lookahead_steps=1,
-            num_candidates=3,
+            num_candidates=1,
             reason="Tool use with sufficient context",
             confidence=0.7,
         )

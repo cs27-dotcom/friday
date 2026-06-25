@@ -5,10 +5,8 @@ Pattern: Act → Classify → Verify → Next
 Each step is a typed WebStep with selectors, expected outcomes, and recovery.
 """
 import logging
-import time
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Optional
 
 logger = logging.getLogger("FRIDAY.WebFlow")
 

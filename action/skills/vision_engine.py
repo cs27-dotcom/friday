@@ -2,9 +2,7 @@ import os
 import cv2
 import logging
 import time
-import json
 from typing import Optional, Dict, List
-from PIL import Image
 
 try:
     from deepface import DeepFace
@@ -15,7 +13,7 @@ except ImportError:
 logger = logging.getLogger("FRIDAY.Action.Vision")
 
 # Path for User Identity Reference
-USER_DATA_DIR = "./data/identity"
+USER_DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "data", "identity")
 if not os.path.exists(USER_DATA_DIR): os.makedirs(USER_DATA_DIR)
 
 class IndustrialVisionEngine:

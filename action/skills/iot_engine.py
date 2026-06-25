@@ -16,11 +16,14 @@ def _ensure_file():
     mem_dir = os.path.dirname(DEVICES_FILE)
     if not os.path.isdir(mem_dir):
         os.makedirs(mem_dir, exist_ok=True)
-    if os.path.isfile(DEVICES_FILE):
-        with open(DEVICES_FILE) as f:
-            global _device_registry
-            with _registry_lock:
-                _device_registry = json.load(f)
+    with _registry_lock:
+        global _device_registry
+        if os.path.isfile(DEVICES_FILE):
+            try:
+                with open(DEVICES_FILE) as f:
+                    _device_registry = json.load(f)
+            except Exception:
+                _device_registry = {}
 
 
 def _save():

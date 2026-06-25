@@ -55,11 +55,6 @@ def _get_brain():
 load_dotenv("system_internal/.env", override=True)
 logger = logging.getLogger("FRIDAY.Memory.Advanced")
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
-try:
-    from huggingface_hub.utils import HfHubHTTPError
-except ImportError:
-    pass
-
 # ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
 IDENTITY_FILE   = "./data/identity/core_profile.json"
@@ -609,14 +604,33 @@ class HybridVectorMemory:
                 return []
             
             sparse_idx, sparse_vals = self._get_sparse_vector(query)
-            
-            # Query with prefetch (dense + sparse) then RRF
-            results = self.client.query_points(
-                collection_name=self.collection_name,
-                query=dense,
-                using="text-dense",
-                limit=k,
-            )
+
+            try:
+                results = self.client.query_points(
+                    collection_name=self.collection_name,
+                    prefetch=[
+                        SearchRequest(
+                            query=dense,
+                            using="text-dense",
+                            limit=k,
+                        ),
+                        SearchRequest(
+                            query=SparseVector(indices=sparse_idx, values=sparse_vals),
+                            using="text-sparse",
+                            limit=k,
+                        ),
+                    ],
+                    query=dense,
+                    using="text-dense",
+                    limit=k,
+                )
+            except Exception:
+                results = self.client.query_points(
+                    collection_name=self.collection_name,
+                    query=dense,
+                    using="text-dense",
+                    limit=k,
+                )
             
             texts = []
             for point in results.points:
@@ -809,11 +823,21 @@ class KnowledgeGraphOrchestrator:
                         elif role == "assistant": lc_msgs.append(AIMessage(content=content))
                         else:                     lc_msgs.append(HumanMessage(content=content))
                     try:
-                        loop = asyncio.new_event_loop()
-                        asyncio.set_event_loop(loop)
-                        resp = loop.run_until_complete(_get_brain().invoke(lc_msgs))
-                        loop.close()
-                        return str(resp.content)
+                        import threading as _th
+                        _holder = []
+                        def _run_async():
+                            try:
+                                _loop = asyncio.new_event_loop()
+                                asyncio.set_event_loop(_loop)
+                                _resp = _loop.run_until_complete(_get_brain().invoke(lc_msgs))
+                                _holder.append(str(_resp.content))
+                                _loop.close()
+                            except Exception:
+                                _holder.append("")
+                        _t = _th.Thread(target=_run_async)
+                        _t.start()
+                        _t.join(timeout=30)
+                        return _holder[0] if _holder else ""
                     except Exception:
                         return ""
 

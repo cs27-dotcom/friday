@@ -192,6 +192,27 @@ class NoteStore:
         conn.commit()
         return True
 
+    def update_note_fields(self, note_id: str, context: str = None,
+                           keywords: List[str] = None, tags: List[str] = None) -> bool:
+        conn = self._get_conn()
+        sets = []
+        vals = []
+        if context is not None:
+            sets.append("context=?")
+            vals.append(context[:500])
+        if keywords is not None:
+            sets.append("keywords=?")
+            vals.append(json.dumps(keywords))
+        if tags is not None:
+            sets.append("tags=?")
+            vals.append(json.dumps(tags))
+        if not sets:
+            return False
+        vals.append(note_id)
+        conn.execute(f"UPDATE memory_notes SET {', '.join(sets)} WHERE note_id=?", vals)
+        conn.commit()
+        return True
+
     def get_all_notes(self, limit: int = 100) -> List[MemoryNote]:
         conn = self._get_conn()
         rows = conn.execute(

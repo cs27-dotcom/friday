@@ -5,9 +5,6 @@ Used ONLY when UIA (desktop) and DOM (web) are unavailable.
 Order: OCR → template matching → LLaVA vision → human help
 """
 import logging
-import os
-import time
-from io import BytesIO
 
 logger = logging.getLogger("FRIDAY.VisionFallback")
 

@@ -36,13 +36,14 @@ def _get_project_type(project: str) -> str:
     base = Path(PROJECTS_DIR) / project
     if not base.exists():
         return "react"
-    if (base / "package.json").exists():
+    has_py = (base / "app.py").exists() or (base / "main.py").exists() or (base / "manage.py").exists() or bool(list(base.rglob("*.py")))
+    has_pkg = (base / "package.json").exists()
+    if has_py and has_pkg:
+        return "fullstack"
+    if has_pkg:
         return "react"
-    if (base / "app.py").exists() or (base / "main.py").exists() or (base / "manage.py").exists():
-        if (base / "package.json").exists():
-            return "fullstack"
-        if list(base.rglob("*.py")):
-            return "flask"
+    if has_py:
+        return "flask"
     return "react"
 
 
@@ -139,7 +140,7 @@ def dev_watch(project: str, cmd: str = "", port: int = 0,
         f"Watcher: {project_dir}\n"
         f"Server: {svc.cmd} (port {svc.port})\n"
         f"{health_str}\n\n"
-        f"Commands:\n"
+        "Commands:\n"
         f"  dev_watch_status(project='{project}')    → check health\n"
         f"  dev_watch_log(project='{project}')       → see server logs\n"
         f"  dev_watch_stop(project='{project}')      → stop everything\n"

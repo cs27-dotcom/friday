@@ -1,7 +1,6 @@
 import logging
 import asyncio
-import re
-from typing import Annotated, TypedDict, List, Union, Callable, Optional, Dict, Any
+from typing import Annotated, TypedDict, List, Callable, Dict, Any
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, SystemMessage
 from langchain_core.messages import trim_messages
 from langchain_core.globals import set_llm_cache
@@ -31,7 +30,7 @@ logger = logging.getLogger("FRIDAY.Nexus.LangGraph")
 
 # ─── PHASE 0: SQLITE CACHE (Same questions = 0 API calls, instant answers) ───
 set_llm_cache(SQLiteCache(database_path=".friday_cache.db"))
-logger.info("💾 SQLiteCache active → repeat questions answered instantly from disk")
+logger.info("[CACHE] SQLiteCache active - repeat questions answered instantly from disk")
 
 # ─── STATE DEFINITION ─────────────────────────────────────────────────────────
 from langgraph.graph.message import add_messages
@@ -54,7 +53,7 @@ async def brain_node(state: AgentState):
     - Conversation summary injection
     - Knowledge graph context
     """
-    logger.info("🧠 BRAIN: Reasoning node activated...")
+    logger.info("[BRAIN] Reasoning node activated...")
 
     # 1. Fetch knowledge graph context
     from memory.causal.knowledge import knowledge_graph
@@ -62,6 +61,8 @@ async def brain_node(state: AgentState):
     wisdom = await asyncio.get_event_loop().run_in_executor(
         None, knowledge_graph.recall_with_context, user_query
     )
+    if wisdom and len(wisdom) > 800:
+        wisdom = wisdom[:800] + "..."
 
     # 2. Build artifact summary
     artifact_summary = "\n".join(
@@ -104,9 +105,10 @@ async def brain_node(state: AgentState):
 
     full_history = [system_msg, context_msg] + trimmed_history
 
-    tools = get_native_tools()
-    response = await brain.invoke(full_history, tools=tools)
-    logger.info("✅ BRAIN: Response generated")
+    if not hasattr(brain_node, '_cached_tools'):
+        brain_node._cached_tools = get_native_tools()
+    response = await brain.invoke(full_history, tools=brain_node._cached_tools)
+    logger.info("[BRAIN] Response generated")
     return {"messages": [response]}
 
 
@@ -121,7 +123,7 @@ async def summarize_node(state: AgentState):
     if len(state["messages"]) <= 8:
         return {"task_status": "stable"}
 
-    logger.info("📝 SUMMARIZER: Compressing conversation history...")
+    logger.info("[SUMMARIZER] Compressing conversation history...")
 
     existing_summary = state.get("summary", "")
     if existing_summary:
@@ -139,16 +141,16 @@ async def summarize_node(state: AgentState):
     try:
         response = await brain.invoke(summarize_input)
         new_summary = response.content
-        logger.info(f"✅ SUMMARIZER: Summary created ({len(new_summary)} chars)")
-        return {"summary": new_summary, "task_status": "summarized"}
+        logger.info(f"[SUMMARIZER] Summary created ({len(new_summary)} chars)")
+        return {"messages": state["messages"][-4:], "summary": new_summary, "task_status": "summarized"}
     except Exception as e:
         logger.error(f"Summarizer failed: {e}")
-        return {"task_status": "stable"}
+        return {"messages": state["messages"][-4:], "task_status": "stable"}
 
 
 # ─── TOOL WORKER ─────────────────────────────────────────────────────────────
 
-tools_worker = ToolNode(get_native_tools())
+tools_worker = ToolNode(get_native_tools())  # get_native_tools() now cached internally
 
 
 # ─── EDGE LOGIC (Flow Router) ─────────────────────────────────────────────────
@@ -162,7 +164,7 @@ def should_continue(state: AgentState) -> str:
         return "tools"
 
     # If conversation is getting long → summarize first
-    if len(state["messages"]) > 10:
+    if len(state["messages"]) > 10 and state.get("task_status") != "summarized":
         return "summarize"
 
     # Otherwise done
@@ -199,7 +201,7 @@ class AsyncNexus:
 
     def __init__(self):
         self.graph = app
-        logger.info("🚀 AsyncNexus initialized — JARVIS Mode Active")
+        logger.info("[NEXUS] AsyncNexus initialized - JARVIS Mode Active")
 
     def _resolve_ambiguous_intent(self, text: str) -> str:
         """Map ambiguous/short words to explicit commands before LLM sees them."""
@@ -214,7 +216,7 @@ class AsyncNexus:
 
     async def process_user_intent(self, user_input: str, ui_callback: Callable[[str], None]):
         """Runs the FRIDAY graph with Iron-Clad memory and smart context management."""
-        logger.info(f"📥 Signal Received: {user_input[:80]}...")
+        logger.info(f"[INPUT] Signal Received: {user_input[:80]}...")
 
         # Resolve ambiguous intents before LLM
         resolved = self._resolve_ambiguous_intent(user_input)
@@ -234,8 +236,8 @@ class AsyncNexus:
         # ── Phase 4: SWARM AUTO-ROUTING ───────────────────────────────────
         # Complex tasks automatically go to parallel fleet
         if _should_use_swarm(user_input):
-            logger.info("🛰️  SWARM ROUTE: Complex task detected → Fleet Mode")
-            ui_callback("🛰️ FRIDAY Fleet Mode: Complex task detected — launching parallel agents...")
+            logger.info("[SWARM] Complex task detected -> Fleet Mode")
+            ui_callback("[FRIDAY Fleet Mode] Complex task detected - launching parallel agents...")
             try:
                 from nexus.swarm.swarm_agent import swarm
                 result = await swarm.run_parallel(user_input)
@@ -243,7 +245,7 @@ class AsyncNexus:
                 return "Swarm Task Finished."
             except Exception as e:
                 logger.error(f"Swarm route failed, falling back to single-agent: {e}")
-                ui_callback("⚠️ Fleet mode failed, switching to single-agent...")
+                ui_callback("[WARN] Fleet mode failed, switching to single-agent...")
         # ─────────────────────────────────────────────────────────────────
 
         # Initial state (single-agent graph)
@@ -254,7 +256,7 @@ class AsyncNexus:
             "summary": "",
         }
 
-        _TIMEOUT = 120.0
+        _TIMEOUT = 300.0
         try:
             async with asyncio.timeout(_TIMEOUT):
                 async for event in self.graph.astream(initial_state):

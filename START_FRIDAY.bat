@@ -8,15 +8,20 @@ if not exist "system_internal\.env" (
     echo [WARN] system_internal\.env not found. Create or configure manually.
 )
 
-if not exist "venv\Scripts\python.exe" (
-    echo [ERROR] Virtual environment not found. Run: python -m venv venv
-    pause
-    exit /b 1
+set VENV_DIR=venv
+if not exist "%VENV_DIR%\Scripts\python.exe" (
+    if exist ".venv\Scripts\python.exe" (
+        set VENV_DIR=.venv
+    ) else (
+        echo [ERROR] Virtual environment not found. Run: python -m venv venv
+        pause
+        exit /b 1
+    )
 )
 
-echo Launching FRIDAY...
-echo (use --voice or -v for voice input mode)
-"venv\Scripts\python.exe" -u "nexus/entry/launcher.py" %*
+echo Launching FRIDAY... (Voice Mode Auto-On)
+echo (use --text or -t for keyboard input mode)
+"%VENV_DIR%\Scripts\python.exe" -u "nexus/entry/launcher.py" %*
 
 if %ERRORLEVEL% neq 0 (
     echo [ERROR] FRIDAY exited with code %ERRORLEVEL%

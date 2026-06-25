@@ -9,12 +9,10 @@ import os
 import imaplib
 import smtplib
 import email
-import re
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.header import decode_header
 from typing import Optional, List, Dict, Any
-from datetime import datetime
 
 logger = logging.getLogger("FRIDAY.Personal.Email")
 
@@ -147,7 +145,7 @@ class EmailEngine:
 
                 _, data = conn.search(None, "ALL")
                 msg_ids = data[0].split() if data[0] else []
-                msg_ids = msg_ids[-limit:] if len(msg_ids) > limit else msg_ids[::-1]
+                msg_ids = msg_ids[-limit:] if len(msg_ids) > limit else msg_ids
 
                 emails = []
                 for mid in reversed(msg_ids):
@@ -186,7 +184,7 @@ class EmailEngine:
                 search_criteria = f'SUBJECT "{query}"'
                 _, data = conn.search(None, search_criteria)
                 msg_ids = data[0].split() if data[0] else []
-                msg_ids = msg_ids[-limit:] if len(msg_ids) > limit else msg_ids[::-1]
+                msg_ids = msg_ids[-limit:] if len(msg_ids) > limit else msg_ids
 
                 emails = []
                 for mid in reversed(msg_ids):

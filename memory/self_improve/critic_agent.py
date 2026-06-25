@@ -6,7 +6,6 @@ import json
 import logging
 import threading
 from typing import Dict, List, Optional, Tuple
-from collections import defaultdict
 
 logger = logging.getLogger("FRIDAY.RSI.Critic")
 
@@ -120,8 +119,17 @@ class CriticAgent:
             return []
         try:
             prompt = ANALYSIS_PROMPT.format(telemetry=telemetry_summary, patterns=patterns)
-            import asyncio
-            result = asyncio.run(self._llm_callback(prompt))
+            import threading
+            _holder = []
+            def _run():
+                try:
+                    _holder.append(asyncio.run(self._llm_callback(prompt)))
+                except Exception as e:
+                    logger.debug("LLM suggestion thread failed: %s", e)
+            _t = threading.Thread(target=_run)
+            _t.start()
+            _t.join(timeout=15)
+            result = _holder[0] if _holder else None
             if result:
                 parsed = json.loads(result)
                 if isinstance(parsed, list):

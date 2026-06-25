@@ -186,7 +186,7 @@ class SemanticCache:
                 "Semantic cache HIT (score=%.4f, threshold=%.2f)",
                 best_score, self.threshold,
             )
-            self._update_hit_in_db(query)
+            self._update_hit_in_db(best_key)
             return best_response
 
         return None
@@ -196,6 +196,8 @@ class SemanticCache:
         with self._lock:
             for key, entry in self._cache.items():
                 if key.lower().strip() == normalized:
+                    if entry.is_expired(self.ttl):
+                        continue
                     entry.hit_count += 1
                     entry.access_count += 1
                     self._cache.move_to_end(key)

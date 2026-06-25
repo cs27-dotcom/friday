@@ -5,7 +5,6 @@ Provides tools for lesson extraction, quality scoring, and regression checks.
 """
 
 import logging
-from typing import Optional
 from langchain_core.tools import tool
 
 logger = logging.getLogger("FRIDAY.SelfImprove.Tools")

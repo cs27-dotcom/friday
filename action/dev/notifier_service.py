@@ -10,7 +10,6 @@ Architecture:
 import os, json, logging, threading, time, queue
 from typing import Dict, List, Callable, Optional, Set
 from dataclasses import dataclass, field
-from datetime import datetime
 from enum import Enum
 
 logger = logging.getLogger("FRIDAY.Dev.Notifier")

@@ -7,7 +7,6 @@ Rollback: blue-green via previous deployment
 
 import os, json, time, logging
 from pathlib import Path
-from typing import Optional
 from langchain_core.tools import tool
 
 logger = logging.getLogger("FRIDAY.Deploy.Tools")
@@ -204,7 +203,7 @@ def dev_deploy_status(project: str) -> str:
     if not os.path.isdir(project_dir):
         return f"ERROR: Project '{project}' not found"
 
-    from action.deploy.deploy_service import _detect_framework, _health_check, _load_deploy_history, _get_railway
+    from action.deploy.deploy_service import _detect_framework, _health_check, _load_deploy_history
 
     info = _detect_framework(project_dir)
     history = _load_deploy_history(project)

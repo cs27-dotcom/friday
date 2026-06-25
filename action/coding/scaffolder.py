@@ -1,6 +1,5 @@
 import os, json, subprocess, logging
 from pathlib import Path
-from typing import Optional
 from langchain_core.tools import tool
 
 logger = logging.getLogger("FRIDAY.Coding.Scaffolder")

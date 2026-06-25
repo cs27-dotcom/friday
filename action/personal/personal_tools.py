@@ -4,7 +4,6 @@ FRIDAY Personal OS Tools — Calendar + Tasks
 """
 
 import logging
-from typing import Optional
 from langchain_core.tools import tool
 
 logger = logging.getLogger("FRIDAY.Personal.Tools")

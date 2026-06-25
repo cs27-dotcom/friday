@@ -15,7 +15,6 @@ Works with both voice_engine.py (sequential) and pipecat_bridge.py (streaming).
 """
 
 import logging
-from typing import Optional
 
 logger = logging.getLogger("FRIDAY.SemanticTurn")
 

@@ -1,8 +1,9 @@
-import dxcam
+try:
+    import dxcam
+except ImportError:
+    dxcam = None
 import logging
 from PIL import Image
-import requests
-import io
 import os
 import json
 import time

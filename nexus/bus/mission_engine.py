@@ -1,6 +1,5 @@
 import time
 import logging
-import asyncio
 
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 from langchain_core.messages import trim_messages

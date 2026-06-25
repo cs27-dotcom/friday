@@ -7,7 +7,6 @@ import json
 import logging
 import os
 import threading
-import time
 from typing import Dict, List, Optional
 from dataclasses import dataclass, field, asdict
 
@@ -33,7 +32,7 @@ class AuditEntry:
     session_id: str = ""
 
     def to_dict(self) -> dict:
-        return {k: v for k, v in asdict(self).items() if v != "" and v != [] and v != 0.0 and v is not False}
+        return {k: v for k, v in asdict(self).items() if v != "" and v != []}
 
 
 class AuditLog:

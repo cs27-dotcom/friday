@@ -27,6 +27,7 @@ WINDOW_TITLES: Dict[str, str] = {
     "notion": "notion",
     "calculator": "calculator",
     "notepad": "notepad",
+    "blender": "blender",
     "code": "visual studio code",
     "vs code": "visual studio code",
     "excel": "excel",
@@ -123,7 +124,7 @@ class IndustrialAppEngine:
                 logger.error(f"Shell launch failed for {app_name}: {e}")
                 return (
                     f"FAILURE: Command '{app_name}' not found. "
-                    f"Try another name or install the app."
+                    "Try another name or install the app."
                 )
             except Exception as e:
                 logger.error(f"Shell launch error for {app_name}: {e}")
@@ -132,22 +133,40 @@ class IndustrialAppEngine:
         # Observation turn (Verify)
         if self.verify_window_exists(title_hint):
             return f"SUCCESS: {app_name} is now open and focused."
-        return f"FAILURE: {app_name} failed to appear in time."
+        # Try once more with class-name fallback
+        if self._find_window_by_title(app_name):
+            return f"SUCCESS: {app_name} found via class-name fallback."
+        return f"WINDOW_NOT_FOUND: {app_name} failed to appear in time."
 
     def verify_window_exists(self, window_title: str, timeout: int = 15) -> bool:
-        """Industrial Observer: Waits for a window to appear."""
+        """Industrial Observer: Waits for a window to appear with typed failure."""
+        import re as _re
+        norm_title = _re.sub(r'\d+\.\d+(\.\d+)?', '', window_title).strip().lower()
         start = time.time()
         while time.time() - start < timeout:
             hwnd = self._find_window_by_title(window_title)
+            if not hwnd and norm_title != window_title.lower():
+                hwnd = self._find_window_by_title(norm_title)
             if hwnd:
                 try:
                     win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
-                    win32gui.SetForegroundWindow(hwnd)
+                    try:
+                        import ctypes
+                        cur_thread = ctypes.windll.kernel32.GetCurrentThreadId()
+                        win_thread = ctypes.windll.user32.GetWindowThreadProcessId(hwnd, None)
+                        ctypes.windll.user32.AttachThreadInput(cur_thread, win_thread, True)
+                        win32gui.SetForegroundWindow(hwnd)
+                        ctypes.windll.user32.AttachThreadInput(cur_thread, win_thread, False)
+                    except Exception:
+                        win32gui.SetForegroundWindow(hwnd)
                     self._focused_hwnd = hwnd
                     return True
                 except Exception as e:
-                    logger.warning(f"Failed to focus window '{window_title}': {e}")
+                    logger.warning(f"Window '{window_title}' found but focus failed: {e}")
+                    self._focused_hwnd = hwnd
+                    return True
             time.sleep(1)
+        logger.warning(f"WINDOW_MATCH_FAIL: '{window_title}' not found in {timeout}s")
         return False
 
     def type_into_app(self, text: str, target_app: str = "active") -> str:
@@ -185,7 +204,7 @@ class IndustrialAppEngine:
         except Exception as e:
             logger.warning(
                 f"UIA Click failed for '{element_name}' in '{app_name}': {e}. "
-                f"Falling back to basic Enter key."
+                "Falling back to basic Enter key."
             )
             pyautogui.press("enter")  # Basic fallback
             return f"Performed fallback action for '{element_name}'."
@@ -251,11 +270,31 @@ class IndustrialAppEngine:
             return f"FAILURE: {str(e)}"
 
     def _find_window_by_title(self, title: str) -> Optional[int]:
+        import re
+        target = title.lower().strip()
+        # Strip version numbers, brackets, PID for fuzzy matching
+        def _normalize(s: str) -> str:
+            s = re.sub(r'\d+\.\d+(\.\d+)?', '', s)  # version numbers
+            s = re.sub(r'\[.*?\]', '', s)            # [brackets]
+            s = re.sub(r'\(.*?\)', '', s)             # (parentheses)
+            s = re.sub(r'\s+', ' ', s).strip()
+            return s.lower()
+
         def callback(hwnd, hwnds):
             if win32gui.IsWindowVisible(hwnd):
                 text = win32gui.GetWindowText(hwnd)
-                if title.lower() in text.lower():
+                if not text:
+                    return
+                norm_text = _normalize(text)
+                if target in norm_text or target in text.lower():
                     hwnds.append(hwnd)
+                # Also check class name fallback
+                elif hwnds:
+                    return
+                else:
+                    cls = win32gui.GetClassName(hwnd).lower()
+                    if target in cls:
+                        hwnds.append(hwnd)
 
         hwnds: List[int] = []
         win32gui.EnumWindows(callback, hwnds)

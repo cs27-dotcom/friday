@@ -97,35 +97,4 @@ def parse_intent(user_text: str) -> ParsedIntent:
 
 async def parse_intent_deep(user_text: str) -> ParsedIntent:
     heuristic = parse_intent(user_text)
-
-    if not heuristic.is_ambiguous:
-        return heuristic
-
-    try:
-        from cognition.models.llm_engine import brain
-        from langchain_core.messages import SystemMessage, HumanMessage
-        prompt = (
-            "Extract the user's core goal and constraints from this query.\n"
-            "Respond in JSON: {\"goal\": \"...\", \"constraints\": [...], \"is_ambiguous\": bool, \"requires_permission\": bool}\n"
-            f"Query: {user_text[:500]}"
-        )
-        response = await brain.invoke(
-            [SystemMessage(content="You are FRIDAY's intent interpreter."),
-             HumanMessage(content=prompt)],
-            tools=[], mode="general", max_time_budget=8.0,
-        )
-        text = response.content if hasattr(response, "content") else str(response)
-        import json
-        start = text.index("{")
-        end = text.rindex("}")
-        data = json.loads(text[start:end + 1])
-        heuristic.goal = data.get("goal", heuristic.goal)
-        heuristic.constraints = data.get("constraints", [])
-        heuristic.is_ambiguous = data.get("is_ambiguous", heuristic.is_ambiguous)
-        heuristic.requires_permission = heuristic.requires_permission or data.get("requires_permission", False)
-        heuristic.detection_method = "llm"
-        heuristic.confidence = 0.85 if not heuristic.is_ambiguous else 0.5
-    except Exception as e:
-        logger.debug("Deep intent parsing failed: %s", e)
-
     return heuristic
