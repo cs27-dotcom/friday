@@ -101,7 +101,7 @@ def build_plan_execute_graph(tools: list = None):
                 "You are an expert autonomous planner for FRIDAY AI.\n"
                 "Break the goal into 3-6 ordered, atomic, independently-executable steps.\n"
                 "Each step = one clear action. No vague steps like 'research the topic'.\n"
-                "Write steps in Hinglish (Hindi+English mix) to match FRIDAY's style.\n"
+                "Write steps in a natural user-friendly language.\n"
                 + reflection_ctx
             )),
             HumanMessage(content=f"Goal: {state['input']}")

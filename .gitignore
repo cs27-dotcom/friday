@@ -17,8 +17,12 @@ dist/
 build/
 .pytest_cache/
 
+# Models (too large for GitHub — download separately)
+models/
+
 # Data (auto-generated)
 data/*.db
+data/**/*.db
 data/*.json
 data/*.jsonl
 data/episodic_db/
@@ -63,6 +67,9 @@ tmp/
 # Editor/IDE state
 .zcode/
 *.wav
+
+# Embedded repos from analysis
+IRIS-GO/
 
 # Diagnostics
 data/diag_test*.wav

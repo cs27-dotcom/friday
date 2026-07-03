@@ -85,6 +85,7 @@ class StreamingPipeline:
         self._transcript_q: asyncio.Queue[TranscriptionFrame] = asyncio.Queue(maxsize=20)
         self._llm_input_q: asyncio.Queue[str] = asyncio.Queue(maxsize=10)
         self._partial_q: asyncio.Queue[str] = asyncio.Queue(maxsize=5)  # Partial transcripts for speculation
+        self._tts_q: asyncio.Queue[str] = asyncio.Queue(maxsize=50)  # TTS chunks for speech output
 
         self._running = False
         self._tasks: list[asyncio.Task] = []
@@ -149,15 +150,14 @@ class StreamingPipeline:
             except Exception:
                 pass
 
-        # Lazy-load VAD + STT
-        self._ve._lazy_init_vad_stt()
-
+        # VAD preloaded in launcher (background) — skip here
         self._tasks = [
             asyncio.create_task(self._mic_capture(), name="pipe-mic"),
             asyncio.create_task(self._vad_stt(), name="pipe-stt"),
             asyncio.create_task(self._intent_router(), name="pipe-intent"),
             asyncio.create_task(self._speculative_stage(), name="pipe-spec"),
             asyncio.create_task(self._llm_handler(), name="pipe-llm"),
+            asyncio.create_task(self._tts_handler(), name="pipe-tts"),
         ]
 
         # Yield control so all tasks have a chance to initialize
@@ -165,7 +165,7 @@ class StreamingPipeline:
         #  promptly without an explicit yield point)
         await asyncio.sleep(0)
 
-        logger.info("StreamingPipeline: 5 stages launched (speculative pre-gen active)")
+        logger.info("StreamingPipeline: 6 stages launched (TTS stage active)")
 
     async def stop(self):
         """Graceful shutdown of all stages."""
@@ -175,6 +175,7 @@ class StreamingPipeline:
         async with self._spec_lock:
             self._spec_partial = None
             self._spec_response = None
+        await self._drain_queue(self._tts_q)
         for t in self._tasks:
             t.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
@@ -191,6 +192,12 @@ class StreamingPipeline:
         self._barge_in_counter += 1
         self._barge_event.set()
         self._ve.cancel_speech()
+        # Clear TTS queue so any pending speech stops immediately
+        try:
+            while not self._tts_q.empty():
+                self._tts_q.get_nowait()
+        except Exception:
+            pass
 
     async def _wait_with_barge(self, queue, stage_name: str) -> tuple:
         """
@@ -234,13 +241,14 @@ class StreamingPipeline:
         import sounddevice as sd
 
         CHUNK, RATE = 512, 16000
-        dev = self._ve._select_mic()
-        if dev is None:
+        mic_info = self._ve._select_mic()
+        if mic_info is None:
             logger.error("MicCapture: no mic device")
             return
+        dev_idx = mic_info[0]  # (idx, rate, ch) tuple
 
         stream = sd.InputStream(
-            samplerate=RATE, channels=1, device=dev,
+            samplerate=RATE, channels=1, device=dev_idx,
             dtype="int16", blocksize=CHUNK,
         )
         _last_barge = 0
@@ -271,10 +279,14 @@ class StreamingPipeline:
         """
         import torch
 
+        # Lazy-load VAD on first use (14s torch import)
+        if self._ve._vad is None:
+            self._ve._lazy_init_vad_stt()
         vad = self._ve._vad
-        stt = self._ve._stt_model
-        if vad is None or stt is None:
-            logger.error("VAD/STT not available")
+        # STT via whisper.cpp (Tier 0), faster-whisper is optional fallback
+        stt = getattr(self._ve, '_stt_model', None)
+        if vad is None:
+            logger.error("VAD not available")
             return
 
         from perception.semantic_turn import is_semantically_complete
@@ -379,7 +391,7 @@ class StreamingPipeline:
                 await self._transcript_q.put(TranscriptionFrame(text=text))
 
     async def _transcribe(self, buf: list[bytes], stt) -> Optional[str]:
-        """Transcribe audio buffer with faster-whisper + intent decoding."""
+        """Transcribe audio buffer — try whisper.cpp server first, then faster-whisper."""
         import wave
         import soundfile as sf
 
@@ -395,30 +407,44 @@ class StreamingPipeline:
                 wf.setframerate(16000)
                 wf.writeframes(b"".join(buf))
 
-            audio, _ = sf.read(tmp)
-            if len(audio) == 0:
-                return None
-            audio = audio.astype(np.float32)
-            mx = np.max(np.abs(audio))
-            if mx > 0:
-                audio = audio / mx * 0.95
+            # Tier 1: whisper.cpp server (fastest)
+            try:
+                from perception.feedback.whisper_server import transcribe_file
+                ws_text = await transcribe_file(tmp, language="hi")
+                if ws_text and len(ws_text) >= 2:
+                    os.remove(tmp)
+                    from perception.fuzzy_matcher import match_intent
+                    decoded = match_intent(ws_text)
+                    return decoded
+            except Exception:
+                pass
 
-            segments, _ = stt.transcribe(
-                audio, language="hi",
-                beam_size=1, best_of=1, temperature=0.0,
-            )
-            texts = [s.text.strip() for s in segments]
-            text = " ".join(texts).strip()
+            # Tier 2: faster-whisper (fallback, only if model loaded)
+            if stt is not None:
+                audio, _ = sf.read(tmp)
+                if len(audio) == 0:
+                    return None
+                audio = audio.astype(np.float32)
+                mx = np.max(np.abs(audio))
+                if mx > 0:
+                    audio = audio / mx * 0.95
 
-            if len(text) < 2:
-                return None
+                segments, _ = stt.transcribe(
+                    audio, language="hi",
+                    beam_size=1, best_of=1, temperature=0.0,
+                )
+                texts = [s.text.strip() for s in segments]
+                text = " ".join(texts).strip()
 
-            # Constrained Intent Decoding (Step 2 from earlier)
-            from perception.fuzzy_matcher import match_intent
-            decoded = match_intent(text)
-            if decoded != text:
-                logger.debug("pipe-decode: '%s' -> '%s'", text[:30], decoded[:30])
-            return decoded
+                if len(text) < 2:
+                    return None
+
+                from perception.fuzzy_matcher import match_intent
+                decoded = match_intent(text)
+                if decoded != text:
+                    logger.debug("pipe-decode: '%s' -> '%s'", text[:30], decoded[:30])
+                return decoded
+            return None
 
         except Exception as e:
             logger.error("pipe-transcribe error: %s", e)
@@ -619,6 +645,15 @@ class StreamingPipeline:
                         self.metrics["spec_hits"] += 1
                         if self._on_response:
                             self._on_response(self._spec_response)
+                        # Queue to TTS with end-of-stream marker
+                        try:
+                            loop = asyncio.get_running_loop()
+                            loop.call_soon(lambda: asyncio.ensure_future(
+                                self._tts_q.put(self._spec_response)))
+                            loop.call_soon(lambda: asyncio.ensure_future(
+                                self._tts_q.put(None)))
+                        except RuntimeError:
+                            pass
                         self._spec_partial = None
                         self._spec_response = None
                         self.metrics["rounds"] += 1
@@ -650,6 +685,15 @@ class StreamingPipeline:
                 self.metrics["sc_hits"] += 1
                 if self._on_response:
                     self._on_response(cached)
+                # Queue to TTS with end-of-stream marker
+                try:
+                    loop = asyncio.get_running_loop()
+                    loop.call_soon(lambda: asyncio.ensure_future(
+                        self._tts_q.put(cached)))
+                    loop.call_soon(lambda: asyncio.ensure_future(
+                        self._tts_q.put(None)))
+                except RuntimeError:
+                    pass
                 self.metrics["rounds"] += 1
                 continue
 
@@ -675,6 +719,13 @@ class StreamingPipeline:
                 collected_response.append(text)
                 if self._on_response:
                     self._on_response(text)
+                # Queue LLM chunk for streaming TTS (fire-and-forget)
+                try:
+                    loop = asyncio.get_running_loop()
+                    loop.call_soon(lambda: asyncio.ensure_future(
+                        self._tts_q.put(text)))
+                except RuntimeError:
+                    pass
 
             try:
                 async with self._llm_busy:
@@ -684,6 +735,14 @@ class StreamingPipeline:
                 logger.debug("pipe-llm: trace:\n%s", traceback.format_exc())
                 if self._on_response:
                     self._on_response(f"FRIDAY: Error — {e}")
+
+            # Signal end of TTS stream
+            try:
+                loop = asyncio.get_running_loop()
+                loop.call_soon(lambda: asyncio.ensure_future(
+                    self._tts_q.put(None)))
+            except RuntimeError:
+                pass
 
             # Store LLM response in semantic cache for future hits
             full_response = "".join(collected_response).strip()
@@ -724,6 +783,50 @@ class StreamingPipeline:
                 pass
 
     # ── Helpers ────────────────────────────────────────────────
+
+    # ── Stage 5: TTS Handler ────────────────────────────────────
+
+    async def _tts_handler(self):
+        """
+        Read LLM response chunks from _tts_q and stream them to TTS.
+        Accumulates sentences and plays via voice_engine.speak().
+        Supports barge-in: on interruption, clears queue and resets.
+        """
+        sentence_buf = ""
+        while self._running:
+            chunk, was_barge = await self._wait_with_barge(self._tts_q, "tts")
+            if was_barge:
+                sentence_buf = ""
+                await self._drain_queue(self._tts_q)
+                continue
+            if chunk is None:  # End-of-stream sentinel
+                if sentence_buf.strip():
+                    await self._ve.speak(sentence_buf.strip())
+                sentence_buf = ""
+                continue
+            sentence_buf += chunk
+            # Detect sentence boundaries for streaming playback
+            while sentence_buf:
+                idx = -1
+                for sep in (". ", "! ", "? ", "। ", "\n"):
+                    pos = sentence_buf.find(sep)
+                    if pos != -1 and (idx == -1 or pos < idx):
+                        idx = pos
+                if idx == -1:
+                    break
+                sentence = sentence_buf[:idx + len(sep)].strip()
+                sentence_buf = sentence_buf[idx + len(sep):]
+                if sentence and len(sentence) > 3:
+                    try:
+                        await self._ve.speak(sentence)
+                    except Exception:
+                        pass
+        # Flush remaining
+        if sentence_buf.strip():
+            try:
+                await self._ve.speak(sentence_buf.strip())
+            except Exception:
+                pass
 
     async def _drain_queue(self, q: asyncio.Queue):
         """Empty a queue by removing all items (non-blocking)."""

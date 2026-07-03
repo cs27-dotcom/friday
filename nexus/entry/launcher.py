@@ -6,6 +6,20 @@ import warnings
 import importlib
 import logging
 
+# Load .env BEFORE any imports so all env vars are available
+from dotenv import load_dotenv
+load_dotenv("system_internal/.env", override=True)
+
+# Fix Windows UTF-8 encoding for emoji/Hindi output
+os.environ["PYTHONIOENCODING"] = "utf-8"
+os.environ["PYTHONUTF8"] = "1"
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 # Suppress ALL progress bars, loading messages, and warnings BEFORE any imports
 os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
 os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
@@ -101,7 +115,13 @@ def _lazy_build_manifest():
     return _LAZY_MANIFEST
 
 
+_PIPELINE_STREAMING = os.getenv("FRIDAY_STREAMING_PIPELINE", "false").lower() in ("true", "1", "yes")
+
 async def _voice_pipeline(nexus_async, loop):
+    """Sequential voice pipeline (listen → think → speak)."""
+    if _PIPELINE_STREAMING:
+        return await _voice_pipeline_streaming(nexus_async, loop)
+
     global _SHARED_VOICE_ENGINE
     from perception.feedback.voice_engine import VoiceEngine
 
@@ -109,9 +129,19 @@ async def _voice_pipeline(nexus_async, loop):
         _SHARED_VOICE_ENGINE = VoiceEngine()
     ve = _SHARED_VOICE_ENGINE
 
-    # Jarvis-style auto greeting on boot
     try:
-        await ve.speak("Namaste Master Ayush. FRIDAY 2030 online. All systems nominal. Aapka command boliye.")
+        from perception.announce import register_announce
+        register_announce(ve.speak, loop)
+    except Exception as e:
+        logging.getLogger("FRIDAY").debug(f"Announce wire skipped: {e}")
+
+    try:
+        from perception.polyglot import get_greeting
+        boot_greeting = get_greeting()
+    except Exception:
+        boot_greeting = "Namaste Master Ayush. FRIDAY 2030 online. All systems nominal."
+    try:
+        await ve.speak(boot_greeting)
     except Exception as e:
         logging.getLogger("FRIDAY").error("Greeting TTS failed: %s", e)
 
@@ -122,7 +152,8 @@ async def _voice_pipeline(nexus_async, loop):
         text_lower = text.strip().lower()
         if text_lower in ('exit', 'shutdown', 'bye', 'alvida'):
             try:
-                await ve.speak("Alvida master! Phir milte hain.")
+                from perception.polyglot import get_goodbye
+                await ve.speak(get_goodbye())
             except Exception as e:
                 logging.getLogger("FRIDAY").error("Exit TTS failed: %s", e)
             break
@@ -143,6 +174,61 @@ async def _voice_pipeline(nexus_async, loop):
                 logging.getLogger("FRIDAY").error("TTS failure (continuing): %s", e)
 
 
+async def _voice_pipeline_streaming(nexus_async, loop):
+    """Concurrent streaming voice pipeline using Pipecat-style architecture."""
+    global _SHARED_VOICE_ENGINE
+    from perception.feedback.voice_engine import VoiceEngine
+
+    if _SHARED_VOICE_ENGINE is None:
+        _SHARED_VOICE_ENGINE = VoiceEngine()
+    ve = _SHARED_VOICE_ENGINE
+
+    try:
+        from perception.announce import register_announce
+        register_announce(ve.speak, loop)
+    except Exception:
+        pass
+
+    # Preload Piper (fast, ~3s) — VAD loads in background (14s torch import)
+    ve._lazy_init_piper()
+
+    from perception.pipecat_bridge import StreamingPipeline
+    pipeline = StreamingPipeline(voice_engine=ve, nexus_async=nexus_async)
+
+    def _on_response(text: str):
+        print(f"\r  FRIDAY: {text[:80]}", end="", flush=True)
+
+    # VAD loads lazily on first voice input (via _vad_stt stage)
+    await pipeline.start(_on_response)
+    print("\n  🎙️  STREAMING PIPELINE ACTIVE (say 'exit' to quit)\n", flush=True)
+
+    # Speak greeting while VAD loads in background
+    try:
+        from perception.polyglot import get_greeting
+        boot_msg = get_greeting()
+    except Exception:
+        boot_msg = "Namaste master. Main FRIDAY hoon. Kaise madad kar sakta hoon?"
+    try:
+        await ve.speak(boot_msg)
+    except Exception:
+        pass
+
+    try:
+        while True:
+            await asyncio.sleep(1)
+    except asyncio.CancelledError:
+        pass
+    finally:
+        await pipeline.stop()
+
+    # Graceful shutdown of background services
+    try:
+        from action.scheduler.scheduler_service import get_scheduler
+        get_scheduler().shutdown(wait=False)
+    except Exception:
+        pass
+
+
 async def _text_pipeline(nexus_async, loop):
     while True:
         try:
@@ -156,15 +242,22 @@ async def _text_pipeline(nexus_async, loop):
         except (KeyboardInterrupt, EOFError):
             break
 
+    # Graceful shutdown of background services
+    try:
+        from action.scheduler.scheduler_service import get_scheduler
+        get_scheduler().shutdown(wait=False)
+    except Exception:
+        pass
+
 
 def boot_():
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
     start = time.time()
 
-    print("\n" + "="*20)
-    print("  FRIDAY 2030  POLYGLOT ENGINE READY")
-    print("="*20)
+    print("\n" + "="*20, flush=True)
+    print("  FRIDAY 2030  POLYGLOT ENGINE READY", flush=True)
+    print("="*20, flush=True)
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
@@ -173,21 +266,32 @@ def boot_():
     from nexus.bus.bridge import nexus_async
 
     # Lazy init everything else in background (in executor so it doesn't block the loop)
-    loop.run_in_executor(None, _lazy_startup, loop)
+    bg_future = loop.run_in_executor(None, _lazy_startup, loop)
 
     _print_import_summary()
 
-    print(f"Neural Link established in {time.time() - start:.4f}s")
-    print("Master, the bridge is non-blocking.")
+    print(f"Neural Link established in {time.time() - start:.4f}s", flush=True)
+    print("Master, the bridge is non-blocking.", flush=True)
 
     try:
         if _VOICE_MODE:
-            print("\n  🎙️  VOICE MODE AUTO-ACTIVATED")
-            print("  Speak to FRIDAY. Say 'exit' to quit.\n")
+            print("\n  🎙️  VOICE MODE AUTO-ACTIVATED", flush=True)
+            print("  Speak to FRIDAY. Say 'exit' to quit.\n", flush=True)
             loop.run_until_complete(_voice_pipeline(nexus_async, loop))
         else:
             loop.run_until_complete(_text_pipeline(nexus_async, loop))
     finally:
+        # Let background init finish before shutting down services
+        try:
+            if not bg_future.done():
+                bg_future.result(timeout=5)
+        except Exception:
+            pass
+        try:
+            from action.scheduler.scheduler_service import get_scheduler
+            get_scheduler().shutdown(wait=True)
+        except Exception:
+            pass
         pending = asyncio.all_tasks(loop)
         for t in pending:
             t.cancel()
@@ -220,16 +324,14 @@ def _lazy_startup(loop=None):
         logger.debug("MCP lazy: %s", e)
 
     try:
-        count = _lazy_register_tools()
-        print(f"  ToolRegistry: {count} registered")
+        _lazy_register_tools()
     except Exception as e:
-        print(f"  ToolRegistry: skipped ({e})")
+        logger.debug("ToolRegistry lazy: %s", e)
 
     try:
-        tools_count = _lazy_build_manifest()
-        print(f"  Manifest: {tools_count} tools")
+        _lazy_build_manifest()
     except Exception as e:
-        print(f"  Manifest: skipped ({e})")
+        logger.debug("Manifest lazy: %s", e)
 
     try:
         from action.registry.code_index import get_index
@@ -237,31 +339,44 @@ def _lazy_startup(loop=None):
         if not idx.load():
             c = idx.build()
             idx.save()
-            print(f"  CodeIndex: {c} files indexed")
-        else:
-            print(f"  CodeIndex: loaded from cache")
     except Exception as e:
-        print(f"  CodeIndex: skipped ({e})")
+        logger.debug("CodeIndex lazy: %s", e)
 
     try:
         from action.selfrepair import boot_audit
         mode = os.environ.get("SELFREPAIR_MODE", "safe")
         boot_audit(mode=mode)
     except Exception as e:
-        print(f"  BootAudit: skipped ({e})")
+        logger.debug("BootAudit lazy: %s", e)
 
-    # Preload VAD + STT model silently in background so first speech is instant
+    # ── Start scheduler for proactive announcements ──
+    try:
+        from action.scheduler.scheduler_service import get_scheduler, DB_PATH
+        import sqlite3
+        try:
+            conn = sqlite3.connect(DB_PATH)
+            conn.execute("DELETE FROM apscheduler_jobs")
+            conn.commit()
+            conn.close()
+        except Exception:
+            pass
+        scheduler = get_scheduler()
+        scheduler.start()
+    except Exception as e:
+        logger.debug("Scheduler lazy: %s", e)
+
     if _VOICE_MODE:
         try:
             global _SHARED_VOICE_ENGINE
             from perception.feedback.voice_engine import VoiceEngine
             _SHARED_VOICE_ENGINE = VoiceEngine()
             _SHARED_VOICE_ENGINE._lazy_init_vad_stt()
+            _SHARED_VOICE_ENGINE._lazy_init_piper()
         except Exception as e:
             logger.debug("Voice preload: %s", e)
 
     elapsed = time.time() - start
-    print(f"  Background init completed in {elapsed:.3f}s")
+    logger.info("Background init completed: %.3fs", elapsed)
 
 
 if __name__ == "__main__":

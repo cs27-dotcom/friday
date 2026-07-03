@@ -3,6 +3,11 @@ setlocal EnableExtensions
 pushd "%~dp0"
 
 chcp 65001 >nul 2>&1
+set PYTHONIOENCODING=utf-8
+set PYTHONUTF8=1
+
+set "FFMPEG_DIR=%LOCALAPPDATA%\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-8.1.2-full_build\bin"
+if exist "%FFMPEG_DIR%\ffmpeg.exe" set "PATH=%FFMPEG_DIR%;%PATH%"
 
 if not exist "system_internal\.env" (
     echo [WARN] system_internal\.env not found. Create or configure manually.

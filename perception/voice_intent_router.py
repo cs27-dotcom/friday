@@ -29,7 +29,7 @@ SIMPLE_PATTERNS = {
     r"(aap|tum|tu)\s+(kaise|kya|kahan|kyun)\s+(ho|hai)": lambda: "Main theek hoon, master. Aap kaise hain?",
     r"(kya|kaisa)\s+(haal|hal)\s+(hai|he)": lambda: "Sab badhiya, master. Aap batao?",
     r"(sab|sub)\s+(theek|thik|acha|accha|badhiya)": lambda: "Haan bilkul. Aap kya chahenge?",
-    r"\b(bye|by|alvida|phir\s+milte|goodbye)\b": lambda: "Alvida master! Phir milte hain.",
+    r"\b(bye|by|alvida|phir\s+milte|goodbye)\b": lambda: _get_goodbye(),
     r"\b(best|wonderful|great|awesome|badhiya|mast|maza|mazedar)\b": lambda: "Shukriya master! Aapki khushi meri khushi hai.",
     r"(sorry|sowwy|maaf\s+karo|maafi)": lambda: "Koi baat nahi, master. Aap batao kya chahiye?",
 }
@@ -90,12 +90,26 @@ def _detect_greeting() -> str:
 
 
 def _detect_hinglish_greeting() -> str:
-    hr = datetime.now().hour
-    if hr < 12:
-        return "Suprabhat"
-    if hr < 17:
-        return "Namaste"
-    return "Shubh sandhya"
+    """Time-aware greeting — delegates to polyglot for language-specific greeting."""
+    try:
+        from perception.polyglot import get_greeting
+        return get_greeting()
+    except Exception:
+        hr = datetime.now().hour
+        if hr < 12:
+            return "Suprabhat"
+        if hr < 17:
+            return "Namaste"
+        return "Shubh sandhya"
+
+
+def _get_goodbye() -> str:
+    """Language-aware goodbye — delegates to polyglot."""
+    try:
+        from perception.polyglot import get_goodbye
+        return get_goodbye()
+    except Exception:
+        return "Alvida! Phir milte hain."
 
 
 class VoiceIntent:

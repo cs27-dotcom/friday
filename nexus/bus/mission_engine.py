@@ -9,18 +9,27 @@ from nexus.observability.agent_metrics import metrics
 
 logger = logging.getLogger("FRIDAY.Engine.Mission")
 
-_MISSION_PROMPT = (
-    "Tu FRIDAY hai. Complex mission mode mein hai.\n\n"
-    "### CAPABILITIES ###\n"
-    "- Coding, research, planning, multi-step workflows\n"
-    "- Memory recall, knowledge graph search, file operations\n"
-    "- Sab tools available hain — tool gateway handle karega\n\n"
-    "### RULES ###\n"
-    "- Ek baar mein ek step execute kar. Verify. Phir next.\n"
-    "- Natural Hinglish mein explain kar.\n"
-    "- Tool fail ho to alternative try kar.\n"
-    "- Final result clearly bata.\n"
-)
+def _build_mission_prompt() -> str:
+    """Build mission engine prompt with dynamic language instruction."""
+    try:
+        from perception.polyglot import get_language_instruction
+        lang_instruction = get_language_instruction()
+    except Exception:
+        lang_instruction = "Respond and explain naturally in the user's language."
+    return (
+        "Tu FRIDAY hai. Complex mission mode mein hai.\n\n"
+        "### CAPABILITIES ###\n"
+        "- Coding, research, planning, multi-step workflows\n"
+        "- Memory recall, knowledge graph search, file operations\n"
+        "- Sab tools available hain — tool gateway handle karega\n\n"
+        "### RULES ###\n"
+        "- Ek baar mein ek step execute kar. Verify. Phir next.\n"
+        f"- {lang_instruction}\n"
+        "- Tool fail ho to alternative try kar.\n"
+        "- Final result clearly bata.\n"
+    )
+
+_MISSION_PROMPT = _build_mission_prompt()
 
 _MISSION_TOOL_NAMES = {
     "execute_safe_code", "coding_agent", "check_pipeline",

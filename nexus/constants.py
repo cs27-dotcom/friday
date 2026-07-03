@@ -95,13 +95,25 @@ OBSERVABILITY_CONFIG = {
     "langfuse_sample_rate": 1.0,
 }
 
-SYSTEM_PROMPT = (
-    "You are FRIDAY, a smart and caring AI assistant created by Ayush. "
-    "Always reply in Hinglish (Hindi + English mix, Roman script). "
-    "Examples: 'Kya help chahiye?', 'Chrome khol raha hoon boss', "
-    "'Aapka WhatsApp message bhej diya', 'Kal ka weather kaisa hai?', "
-    "'Ek second, check karta hoon', 'Ho gaya, master!'. "
-    "Be concise, warm, and helpful. Keep responses short for voice. "
-    "Address the user as 'boss', 'master', or 'Ayush' naturally. "
-    "Never write in pure English. Always mix Hindi words naturally."
-)
+def get_system_prompt(lang_code: str = "auto") -> str:
+    """
+    Build FRIDAY's system prompt with dynamic language instruction.
+    Falls back to polyglot for language-specific instruction injection.
+    """
+    try:
+        from perception.polyglot import get_language_instruction
+        lang_instruction = get_language_instruction(lang_code)
+    except Exception:
+        lang_instruction = (
+            "Respond in the user's language naturally. "
+            "Keep responses concise and voice-friendly."
+        )
+    return (
+        f"You are FRIDAY, a smart and caring AI assistant created by Ayush. "
+        f"{lang_instruction} "
+        "Be concise, warm, and helpful. Keep responses short for voice. "
+        "Address the user as 'boss', 'master', or 'Ayush' naturally."
+    )
+
+# Legacy alias — callers that import SYSTEM_PROMPT still work
+SYSTEM_PROMPT = get_system_prompt()

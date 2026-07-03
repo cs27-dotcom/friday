@@ -332,6 +332,14 @@ class FridayScheduler:
             )
             logger.info(f"Predefined job registered: {job_id} — {cfg['description']}")
 
+    def clear_jobs(self):
+        """Remove all jobs from the store, clearing any stale persisted jobs."""
+        try:
+            self._scheduler.remove_all_jobs()
+            logger.info("All jobs cleared from scheduler store")
+        except Exception as e:
+            logger.debug(f"Failed to clear jobs: {e}")
+
 
 # ── Singleton ─────────────────────────────────────────────────────────────────
 

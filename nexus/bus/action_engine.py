@@ -9,15 +9,24 @@ from nexus.observability.agent_metrics import metrics
 
 logger = logging.getLogger("FRIDAY.Engine.Action")
 
-_ACTION_PROMPT = (
-    "Tu FRIDAY hai. Command execute kar rahi hai.\n\n"
-    "### RULES ###\n"
-    "- User ne app kholne, message bhejne, search karne, ya system control karne ko kaha hai.\n"
-    "- PEHLE tool call kar, phir result bata.\n"
-    "- Tool call kiye bina 'kar diya' mat bol.\n"
-    "- Natural Hinglish mein reply de.\n"
-    "- Agar tool fail ho to honestly bata de.\n"
-)
+def _build_action_prompt() -> str:
+    """Build action engine prompt with dynamic language instruction."""
+    try:
+        from perception.polyglot import get_language_instruction
+        lang_instruction = get_language_instruction()
+    except Exception:
+        lang_instruction = "Respond naturally in the user's language."
+    return (
+        f"Tu FRIDAY hai. Command execute kar rahi hai.\n\n"
+        f"### RULES ###\n"
+        f"- User ne app kholne, message bhejne, search karne, ya system control karne ko kaha hai.\n"
+        f"- PEHLE tool call kar, phir result bata.\n"
+        f"- Tool call kiye bina 'kar diya' mat bol.\n"
+        f"- {lang_instruction}\n"
+        f"- Agar tool fail ho to honestly bata de.\n"
+    )
+
+_ACTION_PROMPT = _build_action_prompt()
 
 _ACTION_TOOL_NAMES = {
     "launch_pc_app", "execute_system_command",

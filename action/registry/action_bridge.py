@@ -747,6 +747,10 @@ def parallel_tools(task1: str, task2: str, task3: str = "") -> str:
 _phase11_desktop_tools = None
 _phase11_web_tools = None
 
+# ─── DEEP RESEARCH + SKILLS CATALOG ────────────────────────────────────────────
+_research_tools = None
+_skills_catalog_tools = None
+
 def _get_phase11_desktop():
     global _phase11_desktop_tools
     if _phase11_desktop_tools is None:
@@ -768,6 +772,28 @@ def _get_phase11_web():
             _phase11_web_tools = []
             logger.warning(f"Phase 11 Web tools unavailable: {e}")
     return _phase11_web_tools
+
+def _get_research():
+    global _research_tools
+    if _research_tools is None:
+        try:
+            from action.research import research_tools
+            _research_tools = research_tools.research_tools
+        except Exception as e:
+            _research_tools = []
+            logger.warning(f"Research tools unavailable: {e}")
+    return _research_tools
+
+def _get_skills_catalog():
+    global _skills_catalog_tools
+    if _skills_catalog_tools is None:
+        try:
+            from action.skills import skills_catalog
+            _skills_catalog_tools = skills_catalog.skills_catalog_tools
+        except Exception as e:
+            _skills_catalog_tools = []
+            logger.warning(f"Skills catalog unavailable: {e}")
+    return _skills_catalog_tools
 
 # ─── PHASE 12: VERIFY + RECOVER ENGINE ────────────────────────────────────────
 
@@ -2138,6 +2164,13 @@ Example: mcp_call_tool('mcp_sqlite_server_query', '{"query":"SELECT * FROM users
     if _mcp_tools:
         logger.info(f"MCP tools loaded: {len(_mcp_tools)} from {len(_mcp.sessions)} servers")
 
+    try:
+        _research_tools_loaded = _get_research()
+        _skills_catalog_tools_loaded = _get_skills_catalog()
+    except Exception:
+        _research_tools_loaded = []
+        _skills_catalog_tools_loaded = []
+
     all_tools = (
         native_list + symbolic_list + sandbox_list +
         graph_list + swarm_list + phase6_list +
@@ -2146,7 +2179,8 @@ Example: mcp_call_tool('mcp_sqlite_server_query', '{"query":"SELECT * FROM users
         phase12_verify_list + phase13_vision_list + phase23_cache_list + phase24_timem_list + phase25_rsi_list + phase26_wm_list + phase27_graph_memory_list + phase28_alignment_list +
         _phone_tools + _coding_tools + _dev_tools + _deploy_tools + _scheduler_tools +
         _self_improve_tools + _workflow_tools + _personal_tools + _control_tools + learned_list +
-        _mcp_tools + [mcp_call_tool]
+        _mcp_tools + [mcp_call_tool] +
+        _research_tools_loaded + _skills_catalog_tools_loaded
     )
 
     logger.info(
@@ -2158,6 +2192,7 @@ Example: mcp_call_tool('mcp_sqlite_server_query', '{"query":"SELECT * FROM users
         f"{len(phase11_desktop_list)} desktop | {len(phase11_web_list)} web | "
         f"{len(phase12_verify_list)} verify | {len(phase13_vision_list)} vision | "
         f"{len(_phone_tools)} phone | {len(_coding_tools)} coding | "
+        f"{len(_research_tools_loaded)} research | {len(_skills_catalog_tools_loaded)} skills_catalog | "
         f"{len(_dev_tools)} dev_watch | {len(_deploy_tools)} deploy | {len(_scheduler_tools)} scheduler | "
         f"{len(_self_improve_tools)} self_improve | {len(_workflow_tools)} workflow | "
         f"{len(_personal_tools)} personal | {len(_control_tools)} control | "
@@ -2174,6 +2209,8 @@ Example: mcp_call_tool('mcp_sqlite_server_query', '{"query":"SELECT * FROM users
     _DOMAIN_TOOL_CACHE["phone"] = _phone_tools
     _DOMAIN_TOOL_CACHE["self_improve"] = _self_improve_tools + _workflow_tools + _personal_tools + learned_list
     _DOMAIN_TOOL_CACHE["mcp"] = _mcp_tools + [mcp_call_tool]
+    _DOMAIN_TOOL_CACHE["research"] = _research_tools_loaded
+    _DOMAIN_TOOL_CACHE["skills"] = _skills_catalog_tools_loaded
 
     return all_tools
 

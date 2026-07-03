@@ -151,7 +151,7 @@ Instructions:
 - Focus ONLY on this specific subtask
 - Be thorough but concise
 - Provide a clear, actionable result
-- Use Hinglish for the response"""
+- Respond in the user's preferred language naturally"""
 
     try:
         response = await brain.invoke([
@@ -196,7 +196,7 @@ Your job:
 1. Synthesize all results into ONE comprehensive, coherent answer
 2. Eliminate redundancy
 3. Ensure all key findings are included
-4. Respond in Hinglish
+4. Respond in the user's preferred language naturally
 5. Format clearly with key points highlighted"""
 
     try:
